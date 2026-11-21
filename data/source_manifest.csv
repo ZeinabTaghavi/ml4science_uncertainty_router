@@ -1,0 +1,5 @@
+source_role,description,rows,sha256
+matched D0 versus D2 roster,"The 1,099 matched model-question pairs used by the Chapter 3 diagnostic.",1099,802f600f7cfef86e43499c836d391146fa29d8dab5901b3052a7e1c2f884211a
+probability-semantics audit,Documents the correction and its cross-model sensitivity rule.,,2d1b16c0376f4a387acce3536ba553d14fcde07e5fb881b7dffb2d1a15e753b6
+raw direct and routed summaries,"Aggregate hash over 117 frozen summary files used to rebuild probabilities, costs, usage, and direct reasoning text.",,fa3fa861238f7c94d6dd98aa89b92b5ad553857f1f66d1e6e2b2c5446ce2d68a
+question metadata,Aggregate hash over 14 benchmark metadata files used for source and frozen market probabilities.,,8dd59b3e35882afa69beb836a87c2f7d4f7a22907202e58ea21d4418640e41cf

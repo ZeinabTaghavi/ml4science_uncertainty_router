@@ -1,0 +1,72 @@
+column,role,student_files,description
+row_id,identifier,train; validation; test,Stable anonymous row identifier used for submissions.
+question_id,identifier,train; validation; test,Benchmark question identifier; do not use as a predictive feature.
+split_group_id,identifier,train; validation; test,Cluster identifier for splitting and bootstrap resampling.
+date_partition,identifier,train; validation; test,Biweekly benchmark partition.
+split,identifier,train; validation; test,"Fixed chronological train, validation, or test split."
+model,pre_routing_feature,train; validation; test,Base-model family.
+source,pre_routing_feature,train; validation; test,Forecasting-platform source.
+is_augmented,pre_routing_feature,train; validation; test,One for a label-flipped benchmark item.
+question,pre_routing_feature,train; validation; test,Question text available before routing.
+question_word_count,pre_routing_feature,train; validation; test,Whitespace-token count of the question.
+question_char_count,pre_routing_feature,train; validation; test,Character count of the question.
+external_market_probability,pre_routing_feature,train; validation; test,Market probability frozen before forecasting and transformed consistently for augmented items.
+external_market_uncertainty,pre_routing_feature,train; validation; test,1 - abs(2*p_market - 1).
+p_direct,pre_routing_feature,train; validation; test,Corrected direct forecast probability P(Y=1).
+direct_uncertainty,pre_routing_feature,train; validation; test,1 - abs(2*p_direct - 1).
+direct_market_disagreement,pre_routing_feature,train; validation; test,Absolute difference between direct and frozen market probabilities.
+yhat_direct,pre_routing_feature,train; validation; test,Direct binary forecast; -1 if unparseable.
+parsable_direct,pre_routing_feature,train; validation; test,One when the direct forecast parsed successfully.
+direct_probability_semantics_override,pre_routing_feature,train; validation; test,One when a FALSE output with X<0.5 is read outcome-blind as P(Y=1)=X.
+p_direct_paper_encoding,pre_routing_feature,train; validation; test,Direct P(Y=1) under the encoding used in the Chapter 3 analysis.
+direct_uncertainty_paper_encoding,pre_routing_feature,train; validation; test,Direct uncertainty under the Chapter 3 encoding; invariant to probability complementation.
+direct_encoding_disagreement,pre_routing_feature,train; validation; test,Absolute difference between the semantics-normalized and Chapter 3 direct probability encodings.
+direct_agent_cost,pre_routing_feature,train; validation; test,Agent-side cost of the direct run in USD.
+direct_filter_cost,pre_routing_feature,train; validation; test,Contamination-filter cost of the direct run in USD.
+direct_total_cost,pre_routing_feature,train; validation; test,Direct agent plus filter cost in USD.
+direct_completion_tokens,pre_routing_feature,train; validation; test,Direct completion-token count.
+direct_prompt_tokens,pre_routing_feature,train; validation; test,Direct prompt-token count.
+direct_reasoning_tokens,pre_routing_feature,train; validation; test,Direct reasoning-token count where reported.
+direct_tool_calls,pre_routing_feature,train; validation; test,Recorded direct tool-call count.
+direct_llm_calls,pre_routing_feature,train; validation; test,Recorded direct LLM-call count.
+direct_response_text,pre_routing_feature,train; validation; test,Sanitized text produced by the direct run; no tool payloads or routed traces.
+direct_response_word_count,pre_routing_feature,train; validation; test,Whitespace-token count of direct response text.
+direct_response_char_count,pre_routing_feature,train; validation; test,Character count of direct response text.
+direct_response_url_count,pre_routing_feature,train; validation; test,Count of http/https strings in direct response text.
+y,evaluation_only,train; validation; instructor answer key,Resolved binary outcome.
+p_routed,evaluation_only,train; validation; instructor answer key,"Corrected routed D=2,T=2 probability P(Y=1)."
+yhat_routed,evaluation_only,train; validation; instructor answer key,Routed binary forecast; -1 if unparseable.
+parsable_routed,evaluation_only,train; validation; instructor answer key,One when the routed forecast parsed successfully.
+routed_probability_semantics_override,evaluation_only,train; validation; instructor answer key,One when a FALSE output with X<0.5 is read outcome-blind as P(Y=1)=X.
+p_routed_paper_encoding,evaluation_only,train; validation; instructor answer key,Routed P(Y=1) under the encoding used in the Chapter 3 analysis.
+routed_encoding_disagreement,evaluation_only,train; validation; instructor answer key,Absolute difference between the semantics-normalized and Chapter 3 routed probability encodings.
+routed_agent_cost,evaluation_only,train; validation; instructor answer key,Standalone agent-side cost of the routed run in USD.
+routed_filter_cost,evaluation_only,train; validation; instructor answer key,Standalone filter cost of the routed run in USD.
+routed_total_cost,evaluation_only,train; validation; instructor answer key,Standalone total cost of the routed run in USD.
+routed_completion_tokens,evaluation_only,train; validation; instructor answer key,Routed completion-token count.
+routed_prompt_tokens,evaluation_only,train; validation; instructor answer key,Routed prompt-token count.
+routed_reasoning_tokens,evaluation_only,train; validation; instructor answer key,Routed reasoning-token count where reported.
+routed_delegation_count,evaluation_only,train; validation; instructor answer key,Delegations used by the routed run.
+routed_tool_calls,evaluation_only,train; validation; instructor answer key,Recorded routed tool-call count.
+routed_llm_calls,evaluation_only,train; validation; instructor answer key,Recorded routed LLM-call count.
+brier_direct,evaluation_only,train; validation; instructor answer key,Squared probability error of the direct forecast.
+brier_routed,evaluation_only,train; validation; instructor answer key,Squared probability error of the routed forecast.
+brier_improvement,target,train; validation; instructor answer key,Brier_direct minus Brier_routed; positive means routing helped.
+route_improves_brier,target,train; validation; instructor answer key,One when observed Brier improvement is positive.
+brier_direct_paper_encoding,evaluation_only,train; validation; instructor answer key,Direct Brier score under the Chapter 3 probability encoding.
+brier_routed_paper_encoding,evaluation_only,train; validation; instructor answer key,Routed Brier score under the Chapter 3 probability encoding.
+brier_improvement_paper_encoding,target,train; validation; instructor answer key,Paired Brier improvement under the Chapter 3 encoding.
+route_improves_brier_paper_encoding,target,train; validation; instructor answer key,One when routing improves Brier under the Chapter 3 encoding.
+accuracy_improvement,target,train; validation; instructor answer key,"Direct error minus routed error: +1 rescue, -1 harm, 0 otherwise."
+rescue,target,train; validation; instructor answer key,Direct forecast wrong and routed forecast correct.
+harm,target,train; validation; instructor answer key,Direct forecast correct and routed forecast wrong.
+routed_minus_direct_agent_cost,evaluation_only,train; validation; instructor answer key,Standalone routed agent cost minus standalone direct agent cost.
+routed_minus_direct_filter_cost,evaluation_only,train; validation; instructor answer key,Standalone routed filter cost minus standalone direct filter cost.
+routed_minus_direct_total_cost,evaluation_only,train; validation; instructor answer key,Standalone routed total cost minus standalone direct total cost.
+route_additional_agent_cost_conservative,evaluation_only,train; validation; instructor answer key,Additional agent cost charged when routing after a completed direct run; equals full routed cost.
+route_additional_total_cost_conservative,evaluation_only,train; validation; instructor answer key,Additional total cost charged when routing after a completed direct run; equals full routed total cost.
+sequential_agent_cost_if_route,evaluation_only,train; validation; instructor answer key,Direct agent cost plus full routed agent cost.
+sequential_total_cost_if_route,evaluation_only,train; validation; instructor answer key,Direct total cost plus full routed total cost.
+incremental_tool_calls,evaluation_only,train; validation; instructor answer key,Routed minus direct recorded tool calls.
+incremental_llm_calls,evaluation_only,train; validation; instructor answer key,Routed minus direct recorded LLM calls.
+incremental_completion_tokens,evaluation_only,train; validation; instructor answer key,Routed minus direct completion tokens.
