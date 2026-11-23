@@ -20,6 +20,8 @@ data/                     data package (train / validation / test features, dict
 notebooks/
   01_data_audit_and_baselines.ipynb   main deliverable (executed, outputs saved)
 starter_code/             official starter code, unchanged (leakage checks, evaluator, ridge baseline)
+project_proposal.md/.pdf  course project proposal (research question, baselines, milestones)
+DATA_CARD.md              data provenance, probability semantics, leakage boundary, limitations
 requirements.txt
 ```
 
