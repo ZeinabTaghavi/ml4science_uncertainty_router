@@ -10,3 +10,4 @@ jupyter>=1.0,<2         # tested 1.1.1
 nbconvert>=7.0,<8       # tested 7.17.2
 nbformat>=5.7,<6        # tested 5.11.1
 ipykernel>=6.0,<8       # tested 7.4.0
+pytest>=7.0,<10         # dev only: tests/test_harness.py (also runs with plain `python tests/test_harness.py`)
