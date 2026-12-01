@@ -1,0 +1,28 @@
+"""Direct-target baseline (Step 6): shallow gradient boosting on Delta (or on 1[Delta > 0]), no-market features."""
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+
+from methods._p1_direct import DirectDesign
+from router_harness import SEED, RouterMethod, target_delta, target_help
+
+
+class DirectGBM(RouterMethod):
+    name = "p1_dt_gbm"
+
+    def __init__(self, target="delta", max_depth=2, learning_rate=0.05, max_iter=150, l2=1.0, min_leaf=20, extra=True):
+        self.target, self.max_depth, self.learning_rate, self.max_iter = target, max_depth, learning_rate, max_iter
+        self.l2, self.min_leaf, self.extra = l2, min_leaf, extra
+
+    def fit(self, frame):
+        self.d_ = DirectDesign(extra=self.extra).fit(frame)
+        kw = dict(max_depth=self.max_depth, learning_rate=self.learning_rate, max_iter=self.max_iter,
+                  l2_regularization=self.l2, min_samples_leaf=self.min_leaf, random_state=SEED)
+        X = self.d_.raw(frame)
+        if self.target == "delta":
+            self.m_ = HistGradientBoostingRegressor(**kw).fit(X, target_delta(frame))
+        else:
+            self.m_ = HistGradientBoostingClassifier(**kw).fit(X, target_help(frame))
+        return self
+
+    def score(self, frame):
+        X = self.d_.raw(frame)
+        return self.m_.predict(X) if self.target == "delta" else self.m_.predict_proba(X)[:, 1]
