@@ -106,10 +106,23 @@ def main_table():
     print(t.round(4).to_string())
 
 
+def covariate_shift():
+    """Feature-only comparison of p_direct between the splits (no outcomes used)."""
+    tr, va, te = H.load_data(ROOT / "data")
+    rows = {}
+    for n, f in (("train", tr), ("validation", va), ("test", te)):
+        p = f["p_direct"]
+        rows[n] = {"rows": len(f), "mean p_direct": p.mean(), "share p>0.7": (p > 0.7).mean(),
+                   "share 0.3<=p<=0.55": ((p >= .3) & (p <= .55)).mean(),
+                   "mean direct_uncertainty": f["direct_uncertainty"].mean(), "share p in {0,1}": p.isin([0, 1]).mean()}
+    pd.DataFrame(rows).T.round(3).to_csv(REP / "covariate_shift.csv")
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True); REP.mkdir(parents=True, exist_ok=True)
     train = load_train()
     fig_delta_by_p(train)
     fig_blend_curve()
     main_table()
+    covariate_shift()
     print("figures in", FIG)

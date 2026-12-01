@@ -31,28 +31,76 @@ def market_twin_factory():
     return P1TunedBlend(**FINAL_KW, use_market=True)
 
 
+def _threshold_on_train(train):
+    """Required baseline #5: a direct-uncertainty threshold chosen on TRAIN only (route if u >= t, any rate)."""
+    grid = np.round(np.arange(0.0, 1.0001, 0.02), 2)
+    br = [H.evaluate_route(train, (train["direct_uncertainty"].to_numpy() >= t).astype(int))["brier"] for t in grid]
+    return float(grid[int(np.argmin(br))])
+
+
+FINAL_DIR = ROOT / "results" / "p1_final"            # committed: everything from the single validation look
+
+
 def run_validation():
+    """The ONE validation look. Everything that will ever be reported from validation is computed here, from the
+    scores of this single call, and written to results/p1_final/ (committed) and copied into the Google Doc."""
     train, validation, _ = H.load_data(ROOT / "data")
+    FINAL_DIR.mkdir(parents=True, exist_ok=True)
     out = {}
-    res = H.final_run(final_factory, train, validation, final=True, name=FINAL_NAME, owner=OWNER,
-                      notes="PRE-REGISTERED primary no-market P1 (see Google Doc tab Pre-registration)")
-    out["primary"] = res
-    res_m = H.final_run(market_twin_factory, train, validation, final=True, name=FINAL_NAME + "_mkt", owner=OWNER,
-                        use_market=True, notes="SECONDARY market twin of the pre-registered method")
-    out["market_twin"] = res_m
-    rows = []
+    out["primary"] = H.final_run(final_factory, train, validation, final=True, name=FINAL_NAME, owner=OWNER,
+                                 notes="PRE-REGISTERED primary no-market P1 (see Google Doc tab Pre-registration)")
+    _save_scores(validation, "primary", out["primary"])
+    out["market_twin"] = H.final_run(market_twin_factory, train, validation, final=True, name=FINAL_NAME + "_mkt",
+                                     owner=OWNER, use_market=True,
+                                     notes="SECONDARY market twin of the pre-registered method")
+    _save_scores(validation, "market_twin", out["market_twin"])
+    postprocess(train, validation, out, FINAL_DIR)
+
+
+def _save_scores(frame, key, r, path=None):
+    path = path or FINAL_DIR
+    pd.DataFrame({"row_id": frame["row_id"], "model": frame["model"], "score": r["scores"],
+                  "route": r["route"]}).to_csv(path / f"validation_scores_{key}.csv", index=False)
+
+
+def postprocess(train, validation, out, path):
+    """Tables from the scores of the single look (no refit, no new scoring)."""
+    rows, curve, per_model = [], [], []
+    y = validation["y"].to_numpy(float)
+    row_brier = lambda r: np.where(np.asarray(r) == 1, (validation["p_routed"].to_numpy() - y) ** 2,
+                                   (validation["p_direct"].to_numpy() - y) ** 2)
+    gate20 = H.route_top_fraction(validation, validation["direct_uncertainty"], H.PRIMARY_FRACTION)
     for k, r in out.items():
         s, m = r["summary"], r["metrics"]
         rows.append({"run": k, "look_no": r["look_no"], "brier": s["brier"], "agent_cost": s["agent_cost"],
-                     "always_direct": m["always_direct"]["brier"], "uncertainty_gate": m["uncertainty_gate"]["brier"],
-                     "random_matched": m["random_matched"]["brier"], "market_gate": m["market_gate"]["brier"],
+                     "total_cost": m["method"]["total_cost"], "route_rate": s["route_rate"],
+                     **{f"{ref} brier": m[ref]["brier"] for ref in ("always_direct", "uncertainty_gate", "random_matched", "market_gate")},
                      **{f"{d} [95% CI]": H.fmt_ci(*r["diffs"][d]) for d in r["diffs"]}})
-    df = pd.DataFrame(rows)
-    path = ROOT / "outputs" / "p1" / "final"
-    path.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path / "validation_final.csv", index=False)
+        for mod in sorted(validation["model"].unique()):
+            mask = (validation["model"] == mod).to_numpy()
+            per_model.append({"run": k, "model": mod, "n": int(mask.sum()),
+                              "method - gate": float((row_brier(r["route"])[mask] - row_brier(gate20)[mask]).mean()),
+                              "method - direct": float((row_brier(r["route"])[mask] - row_brier(np.zeros(len(y)))[mask]).mean())})
+        for b in (0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50):
+            rt = H.route_top_fraction(validation, r["scores"], b)
+            g = H.route_top_fraction(validation, validation["direct_uncertainty"], b)
+            ev, eg = H.evaluate_route(validation, rt), H.evaluate_route(validation, g)
+            d = H.paired_diff_ci(row_brier(rt), row_brier(g), validation["split_group_id"])
+            curve.append({"run": k, "budget": b, "brier": ev["brier"], "gate brier": eg["brier"], "agent_cost": ev["agent_cost"],
+                          "gate agent_cost": eg["agent_cost"], "method - gate [95% CI]": H.fmt_ci(*d)})
+    t = _threshold_on_train(train)
+    base = H.baselines_table(validation, include_oracle=True)
+    base.loc[f"uncertainty_threshold_train (t*={t})"] = pd.Series(
+        H.evaluate_route(validation, (validation["direct_uncertainty"].to_numpy() >= t).astype(int)))
+    pd.DataFrame(rows).to_csv(path / "validation_final.csv", index=False)
+    pd.DataFrame(curve).to_csv(path / "validation_budget_curve.csv", index=False)
+    pd.DataFrame(per_model).to_csv(path / "validation_per_model.csv", index=False)
+    base.to_csv(path / "validation_baselines.csv")
     pd.set_option("display.width", 250)
-    print(df.T.to_string())
+    print(pd.DataFrame(rows).T.to_string())
+    print(pd.DataFrame(curve).to_string())
+    print(pd.DataFrame(per_model).round(4).to_string())
+    print(base.round(4).to_string())
 
 
 def write_submission():
@@ -60,15 +108,17 @@ def write_submission():
     template = pd.read_csv(ROOT / "data" / "submission_template.csv")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        m = final_factory().fit(H.visible_view(train))
-        vis = H.visible_view(H.strip_outcomes(test))
-        score = m.score(vis)
-        gain = m.base_.expected_gain(vis)              # P1-exact expected Brier improvement (predicted Delta)
+        m = H._fit_method(final_factory(), train, "submission fit")             # train only, hidden columns removed
+        score = H._score_method(m, test, "submission test")                     # harness checks: stateless, finite
+        gain = m.base_.expected_gain(H.visible_view(H.strip_outcomes(test)))    # P1-exact expected Delta (not the ranked score)
     sub = pd.DataFrame({"row_id": test["row_id"], "predicted_brier_improvement": gain, "routing_score": score,
                         "route_at_primary_budget": H.route_top_fraction(test, score, H.PRIMARY_FRACTION)})
     sub = template[["row_id"]].merge(sub, on="row_id", how="left")
     assert sub["row_id"].tolist() == template["row_id"].tolist() and sub.notna().all().all()
     sub.to_csv(ROOT / "results" / "submission_p1.csv", index=False)
+    path = FINAL_DIR
+    path.mkdir(parents=True, exist_ok=True)
+    pd.Series({"w": m.w_, **{f"inner_brier_w{k}": v for k, v in m.inner_curve_.items()}}).to_csv(path / "submission_fit_w.csv")
     print(f"wrote results/submission_p1.csv: {len(sub)} rows, routed {int(sub.route_at_primary_budget.sum())} "
           f"({sub.route_at_primary_budget.mean():.1%}); chosen w = {m.w_}; inner curve {m.inner_curve_}")
 
