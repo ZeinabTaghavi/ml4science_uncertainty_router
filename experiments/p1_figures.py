@@ -113,16 +113,20 @@ def fig_validation_curve():
         return
     c = pd.read_csv(p)
     base = pd.read_csv(ROOT / "results" / "p1_final" / "validation_baselines.csv", index_col=0)
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    g = c[c.run == "primary"]
-    ax.plot(g["budget"], g["gate brier"], "s--", color="grey", label="uncertainty gate")
-    ax.plot(g["budget"], g["brier"], "o-", label="P1 tuned blend (pre-registered, no market)")
-    m = c[c.run == "market_twin"]
-    ax.plot(m["budget"], m["brier"], "^:", label="market twin (secondary)")
-    ax.axhline(base.loc["always_direct", "brier"], color="black", lw=0.8, label="always direct")
-    ax.set_xlabel("budget: share routed per model x date_partition block"); ax.set_ylabel("validation Brier (lower = better)")
-    ax.set_title("Validation (single look, 170 rows / 34 questions)"); ax.legend(fontsize=8); ax.grid(alpha=.3)
-    fig.tight_layout(); fig.savefig(FIG / "validation_budget_curve.png", dpi=130); plt.close(fig)
+    # Primary figure: no market. The market twin goes in a separate SECONDARY figure (report Section 5.7).
+    for fname, with_market in (("validation_budget_curve.png", False), ("validation_budget_curve_market_secondary.png", True)):
+        fig, ax = plt.subplots(figsize=(7, 4.5))
+        g = c[c.run == "primary"]
+        ax.plot(g["budget"], g["gate brier"], "s--", color="grey", label="uncertainty gate")
+        ax.plot(g["budget"], g["brier"], "o-", label="P1 tuned blend (pre-registered, no market)")
+        if with_market:
+            m = c[c.run == "market_twin"]
+            ax.plot(m["budget"], m["brier"], "^:", label="market twin (SECONDARY, uses market)")
+        ax.axhline(base.loc["always_direct", "brier"], color="black", lw=0.8, label="always direct")
+        ax.set_xlabel("budget: share routed per model x date_partition block"); ax.set_ylabel("validation Brier (lower = better)")
+        title = "Validation (single look, 170 rows / 34 questions)" + (": SECONDARY, uses market" if with_market else ", no market")
+        ax.set_title(title); ax.legend(fontsize=8); ax.grid(alpha=.3)
+        fig.tight_layout(); fig.savefig(FIG / fname, dpi=130); plt.close(fig)
 
 
 def covariate_shift():
