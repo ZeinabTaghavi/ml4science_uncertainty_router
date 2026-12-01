@@ -21,6 +21,7 @@ from methods import RandomScore, RidgeDelta, UncertaintyGate, discover_methods  
 
 train, validation, test = H.load_data(ROOT / "data")
 TEST_COLS = set(test.columns)
+SCORE_COLS = TEST_COLS - {"is_augmented"} - set(H.MARKET_FEATURES)     # what score() sees by default (no market)
 
 
 def raises(exc, fn, text=None):
@@ -155,6 +156,7 @@ def test_leakage_guard():
         for call in (lambda: H.FeatureBuilder(["p_direct", bad]), lambda: H.check_feature_columns([bad])):
             raises(H.LeakageError, call)
     assert H.get_feature_columns(train, test) == H.FEATURE_COLUMNS
+    assert H.get_feature_columns(train, test, use_market=True) == H.FEATURE_COLUMNS_WITH_MARKET
     assert not ({"y", "p_routed", "brier_improvement", "delta"} & set(H.strip_outcomes(train).columns))
 
 
@@ -164,12 +166,12 @@ def test_score_sees_only_test_columns_and_fit_gets_copies():
     Spy.reset()
     H.cross_validate(Spy, train, folds=folds, n_boot=10)
     # score() is called twice per fit: the full fold plus the small stateless-check subset
-    assert all(cols == TEST_COLS for cols in Spy.score_cols) and len(Spy.score_cols) == 10
+    assert all(cols == SCORE_COLS for cols in Spy.score_cols) and len(Spy.score_cols) == 10
     assert (train["p_direct"] == before).all(), "fit() modified the harness' frame"
     Spy.reset()
     with tempfile.TemporaryDirectory() as d:
         H.final_run(Spy, train, validation, final=True, n_boot=10, owner="spy", log_path=Path(d) / "l.csv")
-    assert Spy.score_cols == [TEST_COLS, TEST_COLS] and Spy.fit_sizes == [len(train)]
+    assert Spy.score_cols == [SCORE_COLS, SCORE_COLS] and Spy.fit_sizes == [len(train)]
     assert (train["p_direct"] == before).all(), "final_run: fit() modified the harness' train frame"
 
 
@@ -246,11 +248,14 @@ def test_paired_diff_sign_is_method_minus_reference():
 
 
 def test_ridge_beats_direct_and_negated_target_is_worse():
-    r = H.cross_validate(RidgeDelta, train, n_boot=300)
+    r = H.cross_validate(RidgeDelta, train, n_boot=300)                      # primary: no market
     direct = r["metrics"]["always_direct"]["brier"]
-    assert r["metrics"]["method"]["brier"] < direct - 0.01
+    assert r["metrics"]["method"]["brier"] < direct - 0.005
     neg = H.cross_validate(NegRidge, train, n_boot=100)
     assert neg["metrics"]["method"]["brier"] > r["metrics"]["method"]["brier"] + 0.01
+    rm = H.cross_validate(lambda: RidgeDelta(feature_cols=H.FEATURE_COLUMNS_WITH_MARKET), train, n_boot=100,
+                          use_market=True)                                    # secondary: with market
+    assert rm["metrics"]["method"]["brier"] < direct - 0.01
 
 
 def test_random_score_is_row_hash_and_close_to_random_baseline():
@@ -281,7 +286,7 @@ def test_score_output_validation_and_common_mistakes():
     raises(RuntimeError, lambda: cv(lambda: Const(lambda f: np.zeros((len(f), 2)))), "predict_proba(X)[:, 1]")
     raises(RuntimeError, lambda: cv(lambda: Const(lambda f: np.zeros(len(f) - 1))), "values for")
     raises(RuntimeError, lambda: cv(lambda: Const(lambda f: np.full(len(f), np.nan))), "NaN")
-    raises(RuntimeError, lambda: cv(lambda: Const(lambda f: f["y"].to_numpy())), "only sees the 34 test-file columns")
+    raises(RuntimeError, lambda: cv(lambda: Const(lambda f: f["y"].to_numpy())), "only sees the test-file columns")
     raises(RuntimeError, lambda: cv(lambda: Const(lambda f: np.zeros(len(f)), fit_returns_self=False)), "return self")
     raises(RuntimeError, lambda: cv(lambda: Const(lambda f: pd.Series(np.zeros(len(f)), index=range(10**6, 10**6 + len(f))))), "index")
     raises(TypeError, lambda: cv(UncertaintyGate()), "FACTORY")
@@ -365,7 +370,7 @@ def test_lopo_forward_and_repeated():
     memo = H.cross_validate_forward(Memoriser, train, n_boot=50)            # unseen future questions: nothing to memorise
     assert memo["metrics"]["method"]["brier"] > memo["metrics"]["random_matched"]["brier"] - 0.02
     rep = H.repeated_cv(RidgeDelta, train, seeds=range(5))
-    assert len(rep["per_seed"]) == 5 and rep["brier_sd"] >= 0 and rep["vs_gate_mean"] < 0
+    assert len(rep["per_seed"]) == 5 and rep["brier_sd"] >= 0 and rep["vs_direct_mean"] < 0   # no-market ridge does NOT beat the gate
     r_l = H.cross_validate_lopo(RidgeDelta, train, n_boot=100)
     r_f = H.cross_validate_forward(RidgeDelta, train, n_boot=100)
     dt = time.time() - t0
@@ -466,3 +471,47 @@ if __name__ == "__main__":
             fn()
             print(f"PASS {name} ({time.time() - t0:.1f}s)")
     print("all tests passed")
+
+
+# ---------------------------------------------------------------- project decisions (2026-11-28)
+class MarketReader(H.RouterMethod):
+    name = "market_reader"
+
+    def fit(self, frame):
+        return self
+
+    def score(self, frame):
+        return frame["direct_market_disagreement"].to_numpy()
+
+
+def test_is_augmented_is_never_visible():
+    assert "is_augmented" not in H.FEATURE_COLUMNS and "is_augmented" not in H.FEATURE_COLUMNS_WITH_MARKET
+    raises(H.LeakageError, lambda: H.check_feature_columns(["is_augmented"]), "excluded")
+    for use_market in (False, True):
+        Spy.reset()
+        H.cross_validate(Spy, train, n_boot=10, use_market=use_market)
+        assert all("is_augmented" not in cols for cols in Spy.score_cols)
+
+
+def test_no_market_is_the_default_and_market_is_opt_in():
+    assert not set(H.MARKET_FEATURES) & set(H.FEATURE_COLUMNS)
+    assert set(H.MARKET_FEATURES) <= set(H.FEATURE_COLUMNS_WITH_MARKET)
+    raises(RuntimeError, lambda: H.cross_validate(MarketReader, train, n_boot=10), "use_market=True")
+    r = H.cross_validate(MarketReader, train, n_boot=10, use_market=True)
+    assert abs(r["metrics"]["method"]["brier"] - r["metrics"]["market_gate"]["brier"]) < 1e-12
+    assert r["summary"]["use_market"] is True and r["summary"]["config_hash"].endswith("+market")
+    r0 = H.cross_validate(RidgeDelta, train, n_boot=10)
+    assert r0["summary"]["use_market"] is False and r0["summary"]["encoding"] == "primary"
+
+
+def test_paper_encoding_view():
+    pv = H.paper_encoding_view(train)
+    assert (pv["p_direct"] == train["p_direct_paper_encoding"]).all()
+    assert (pv["brier_improvement"] == train["brier_improvement_paper_encoding"]).all()
+    assert (pv["delta"] == pv["brier_improvement"]).all()
+    y = pv["y"].to_numpy(float)
+    assert np.allclose((pv["p_direct"] - y) ** 2 - (pv["p_routed"] - y) ** 2, pv["brier_improvement"])
+    assert (train["p_direct"] != pv["p_direct"]).any(), "the two encodings should differ somewhere"
+    r = H.cross_validate(UncertaintyGate, pv, n_boot=10)
+    assert r["summary"]["encoding"] == "paper"
+    assert "p_direct" in H.paper_encoding_view(test).columns

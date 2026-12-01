@@ -28,8 +28,8 @@ H.log_result("my_method_v1", "yourname", res["summary"], notes="what changed")
 3. Evaluate with a factory (`lambda: MyMethod()`, never an instance). Robustness checks:
    `cross_validate_lopo`, `cross_validate_forward`, `repeated_cv`.
 4. Log every try, also bad ones (`log_result`). Differences in the log are **method minus reference**
-   (negative = better). Reference policies: `always_direct`, `uncertainty_gate`, `random_matched`,
-   `market_gate` (no-fit policy: route by `direct_market_disagreement`).
+   (negative = better). Reference policies: `always_direct`, `uncertainty_gate`, `random_matched` and, secondary
+   only, `market_gate` (no-fit policy: route by `direct_market_disagreement`).
 5. Final: `final_run(..., final=True)` once per owner and method (honor system; the look number is logged).
    **Pre-register your single final method with the team before you use `FINAL_RUN`**: every validation look
    is another chance to pick a lucky method, and renaming bypasses the guard.
@@ -44,16 +44,22 @@ H.log_result("my_method_v1", "yourname", res["summary"], notes="what changed")
 - Tune on train CV only; never choose by validation results. Use seed 433 for your own randomness.
 - A broken file in `methods/` is skipped (and reported in `methods.FAILED`) instead of breaking the others.
 
+## Project decisions (supervisor, 2026-11-28)
+- **Primary analysis = no market.** `cross_validate`, `final_run`, ... default to `use_market=False`: the three
+  market columns (`external_market_probability`, `external_market_uncertainty`, `direct_market_disagreement`) are
+  removed from every frame your `fit()` / `score()` sees, and `FEATURE_COLUMNS` excludes them. A market version is a
+  **secondary** comparison: pass `use_market=True` to the harness (and to your method, if it has such a switch).
+  The market gate is a secondary reference; the primary bars are the uncertainty gate and always direct.
+- **`is_augmented` is never a predictor** (`is_augmented == 1` implies `y == 1`: it encodes how the data was built).
+  The guard refuses it and no method can see it.
+- **Encoding:** the data-card encoding is primary; `H.paper_encoding_view(frame)` gives the `_paper_encoding`
+  sensitivity check (pass the returned frame to `cross_validate` like the original).
+
 ## Things to know about the data (read before trusting a CV gain)
-- **`is_augmented == 1` implies `y == 1`** in every labelled row (110 train + 10 validation rows). It is a
-  pre-routing column, so it is allowed, but it is leakage-like: avoid it, or be careful what you conclude.
-- **One feature drives the reference ridge result:** `direct_market_disagreement` (= |p_direct - external
-  market probability|). Ridge on this single column gets the same train-CV Brier (about 0.119) as ridge on all
-  features; without it ridge reaches only about 0.134 (always direct 0.143, uncertainty gate 0.132).
-- **The market is much more informative in train than later:** market-only Brier is 0.063 on train (the
-  validation value, 0.117, is quoted for context only: it uses validation outcomes and must not guide model
-  choice); 68 % of train market probabilities lie outside [0.05, 0.95], against 32 % in validation and 30 %
-  in test. **Gains found in train CV may not transfer**: check the forward-chaining and validation results.
+- **Without the market, no learned method so far beats the uncertainty gate on train CV** (reference ridge on all
+  no-market features: CV Brier about 0.135; uncertainty gate 0.132; always direct 0.143). See notebook 03, Section 5.
+- **The market is much more informative in train than later:** 68 % of train market probabilities lie outside
+  [0.05, 0.95], against 32 % in validation and 30 % in test. Market-based gains found in train CV may not transfer.
 
 Reference methods: `ridge_delta.py` (learned), `uncertainty_gate.py` (the fixed baseline),
 `random_score.py` (sanity check). New methods are discovered automatically.

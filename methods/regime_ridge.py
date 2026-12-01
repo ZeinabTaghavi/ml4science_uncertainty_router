@@ -11,6 +11,9 @@ periods more markets are unsure, so we let the coefficients differ between the t
     score = ridge prediction of Delta
 
 Knobs: ``alpha``, ``lo``/``hi`` (where the smooth switch starts and ends), ``soft`` (False = hard switch at 0.4).
+
+SECONDARY method only (project decision 2026-11-28): the whole idea rests on the market columns, so it must be
+run with ``H.cross_validate(..., use_market=True)``. It is the market ablation, not a primary-analysis method.
 """
 import pandas as pd
 from sklearn.linear_model import Ridge

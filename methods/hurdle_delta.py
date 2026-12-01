@@ -12,7 +12,8 @@ formula, we split the question in three small ones and multiply them:
 * typical loss   : a ridge regression fitted only on the rows where routing hurt (Delta <= 0; a negative number)
 
 score = the expected Delta (higher = route first). Knobs: ``C`` (smaller = more regularised logistic),
-``alpha`` (ridge penalty), ``with_model``, ``with_cost``.
+``alpha`` (ridge penalty), ``with_model``, ``with_cost``, ``use_market`` (default False = PRIMARY, no-market
+analysis; True = SECONDARY comparison, run it with ``H.cross_validate(..., use_market=True)``).
 """
 from sklearn.linear_model import LogisticRegression, Ridge
 
@@ -23,11 +24,12 @@ from router_harness import RouterMethod, target_delta
 class HurdleDelta(RouterMethod):
     name = "hurdle_delta"
 
-    def __init__(self, C=0.3, alpha=10.0, with_model=True, with_cost=False):
+    def __init__(self, C=0.3, alpha=10.0, with_model=True, with_cost=False, use_market=False):
         self.C, self.alpha, self.with_model, self.with_cost = C, alpha, with_model, with_cost
+        self.use_market = use_market
 
     def _Z(self, frame, fit=False):
-        X = engineered(frame, self.with_model, self.with_cost)
+        X = engineered(frame, self.with_model, self.with_cost, self.use_market)
         if fit:                                    # statistics are learned on the training rows only
             self.cols_ = list(X.columns)
             self.mu_, self.sd_ = X.mean(), X.std(ddof=0).replace(0, 1)

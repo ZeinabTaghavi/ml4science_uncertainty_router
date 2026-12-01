@@ -7,6 +7,9 @@ market's own uncertainty ``m`` switch it down: the four features are  dis, dis*m
 uncertainty). A ridge regression of Delta on these four terms gives the score. No model dummies are used: they
 would not change the order of rows inside a model x date_partition block anyway.
 ``soft=False`` replaces ``m`` by a hard 0/1 switch at ``threshold``.
+
+SECONDARY method only (project decision 2026-11-28): the whole idea rests on the market columns, so it must be
+run with ``H.cross_validate(..., use_market=True)``. It is the market ablation, not a primary-analysis method.
 """
 import numpy as np
 from sklearn.linear_model import Ridge
