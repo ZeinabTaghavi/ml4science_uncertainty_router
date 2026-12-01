@@ -1,8 +1,9 @@
 """Regenerate every P1 table and figure of the report into outputs/p1/ (git-ignored).
 
 python experiments/p1_reproduce.py
-Runs the step scripts in order (train only; re-running does not duplicate rows in results/experiments.csv,
-log_result skips identical rows), the figure/table scripts, and re-creates the test submission into
+Runs the step scripts in order (train only; log_result skips a row whose owner, name, config hash, fraction and
+Brier are all unchanged, so a rerun appends a re-verification row only when a method's constructor/source hash
+changed, e.g. after the merge of main on 2026-12-01), the figure/table scripts, and re-creates the test submission into
 outputs/p1/final_check/ and checks it equals the committed results/submission_p1.csv (never overwrites it).
 The single validation look (experiments/p1_final.py validation) was run once; its numbers are the committed
 results/p1_final/*.csv. They are never recomputed; the log rows (stage == final) are copied to
