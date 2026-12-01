@@ -103,7 +103,7 @@ def postprocess(train, validation, out, path):
     print(base.round(4).to_string())
 
 
-def write_submission():
+def write_submission(check=False):
     train, _, test = H.load_data(ROOT / "data")
     template = pd.read_csv(ROOT / "data" / "submission_template.csv")
     with warnings.catch_warnings():
@@ -115,6 +115,14 @@ def write_submission():
                         "route_at_primary_budget": H.route_top_fraction(test, score, H.PRIMARY_FRACTION)})
     sub = template[["row_id"]].merge(sub, on="row_id", how="left")
     assert sub["row_id"].tolist() == template["row_id"].tolist() and sub.notna().all().all()
+    if check:   # reproduce mode: write elsewhere and compare with the committed file, never overwrite it
+        chk = ROOT / "outputs" / "p1" / "final_check"
+        chk.mkdir(parents=True, exist_ok=True)
+        sub.to_csv(chk / "submission_p1.csv", index=False)
+        ref = pd.read_csv(ROOT / "results" / "submission_p1.csv")
+        same = ref["row_id"].equals(sub["row_id"]) and np.allclose(ref.iloc[:, 1:].to_numpy(float), sub.iloc[:, 1:].to_numpy(float))
+        print(f"submission check: identical to results/submission_p1.csv = {same}")
+        return
     sub.to_csv(ROOT / "results" / "submission_p1.csv", index=False)
     path = FINAL_DIR
     path.mkdir(parents=True, exist_ok=True)
@@ -124,4 +132,5 @@ def write_submission():
 
 
 if __name__ == "__main__":
-    {"validation": run_validation, "submission": write_submission}[sys.argv[1]]()
+    {"validation": run_validation, "submission": write_submission,
+     "submission-check": lambda: write_submission(check=True)}[sys.argv[1]]()

@@ -2,9 +2,11 @@
 
 python experiments/p1_reproduce.py
 Runs the step scripts in order (train only; re-running does not duplicate rows in results/experiments.csv,
-log_result skips identical rows), the figure/table script and the test submission. It never touches the
-validation outcomes: the single validation look (experiments/p1_final.py validation) was run once and its
-numbers are read from results/experiments.csv (stage == final) into outputs/p1/report/validation_from_log.csv.
+log_result skips identical rows), the figure/table scripts, and re-creates the test submission into
+outputs/p1/final_check/ and checks it equals the committed results/submission_p1.csv (never overwrites it).
+The single validation look (experiments/p1_final.py validation) was run once; its numbers are the committed
+results/p1_final/*.csv. They are never recomputed; the log rows (stage == final) are copied to
+outputs/p1/report/validation_from_log.csv as a cross-check.
 """
 import subprocess
 import sys
@@ -15,13 +17,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 STEPS = ["p1_step01_baseline.py", "p1_step02_ystar.py", "p1_step03_exact.py", "p1_step04_variance.py",
          "p1_step05_tuned_blend.py", "p1_step06_direct_baselines.py", "p1_step07_budget.py",
-         "p1_step08_ablations.py", "p1_step09_text.py", "p1_figures.py"]
+         "p1_step08_ablations.py", "p1_step09_text.py", "p1_figures.py", "p1_report_numbers.py"]
 
 if __name__ == "__main__":
     for s in STEPS:
         print(f"=== {s}", flush=True)
         subprocess.run([sys.executable, str(ROOT / "experiments" / s)], check=True, cwd=ROOT)
-    subprocess.run([sys.executable, str(ROOT / "experiments" / "p1_final.py"), "submission"], check=True, cwd=ROOT)
+    subprocess.run([sys.executable, str(ROOT / "experiments" / "p1_final.py"), "submission-check"], check=True, cwd=ROOT)
     log = pd.read_csv(ROOT / "results" / "experiments.csv", dtype=str, keep_default_na=False)
     fin = log[(log["stage"] == "final") & (log["owner"] == "zeinab")]
     out = ROOT / "outputs" / "p1" / "report"
