@@ -70,6 +70,7 @@ class YStar:
       * ``platt_pm``   + model x logit(p_direct) interactions (per-model slope, L2-shrunk toward pooled);
       * ``spline``     logistic on a cubic spline of logit(p_direct) + model dummies;
       * ``spline_pm``  spline + model dummies + model x logit(p_direct);
+      * ``raw``        no re-calibration: y* = p_direct (ablation);
       * ``isotonic``   pooled isotonic regression of y on p_direct, per-model isotonic shrunk toward it
                        with weight n_m / (n_m + k);
     ``extra=True`` adds the no-market row features of :func:`extra_raw` (linear, standardised).
@@ -108,6 +109,8 @@ class YStar:
 
     def fit(self, frame):
         y = frame["y"].astype(int).to_numpy()
+        if self.kind == "raw":                  # ablation: no re-calibration, y* = p_direct
+            return self
         if self.kind == "isotonic":
             p = frame["p_direct"].to_numpy(float)
             kw = dict(out_of_bounds="clip", y_min=0.01, y_max=0.99)
@@ -122,6 +125,8 @@ class YStar:
         return self
 
     def predict(self, frame):
+        if self.kind == "raw":
+            return np.clip(frame["p_direct"].to_numpy(float), EPS, 1 - EPS)
         if self.kind == "isotonic":
             p = frame["p_direct"].to_numpy(float)
             out = self.pool_.predict(p)
@@ -274,12 +279,12 @@ class RoutedGivenY:
     """
 
     def __init__(self, kind="shift", mean_kind="linear_pm", alpha=1.0, var="per_y", k_var=30.0, extra=False,
-                 var_alpha=10.0):
+                 var_alpha=10.0, use_market=False):
         self.kind, self.mean_kind, self.alpha, self.var, self.k_var, self.extra = kind, mean_kind, alpha, var, k_var, extra
-        self.var_alpha = var_alpha
+        self.var_alpha, self.use_market = var_alpha, use_market
 
     def _base(self):
-        return RoutedMean(kind=self.mean_kind, alpha=self.alpha, extra=self.extra)
+        return RoutedMean(kind=self.mean_kind, alpha=self.alpha, extra=self.extra, use_market=self.use_market)
 
     def _Xy(self, f, y, fit=False):
         X = self.base_._X(f, fit=fit)

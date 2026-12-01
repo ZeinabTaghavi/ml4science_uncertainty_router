@@ -23,15 +23,19 @@ class P1TunedBlend(RouterMethod):
     name = "p1_tuned_blend"
 
     def __init__(self, base="plugin", grid=tuple(np.round(np.linspace(0, 1, 11), 2)), inner="forward",
-                 fraction=PRIMARY_FRACTION, min_fit_partitions=2, fixed_w=None):
+                 fraction=PRIMARY_FRACTION, min_fit_partitions=2, fixed_w=None, ystar_kind="platt",
+                 rest_weight=1.0, use_market=False):
         self.base, self.grid, self.inner, self.fraction = base, tuple(grid), inner, fraction
         self.min_fit_partitions, self.fixed_w = min_fit_partitions, fixed_w
+        self.ystar_kind, self.rest_weight, self.use_market = ystar_kind, rest_weight, use_market
 
     def _new_base(self):
+        ys = dict(kind=self.ystar_kind, C=1.0, use_market=self.use_market)
         if self.base == "plugin":
-            return P1Modular(ystar=dict(kind="platt", C=1.0))
+            return P1Modular(ystar=ys, routed=dict(kind="linear", use_market=self.use_market))
         if self.base == "exact":
-            return P1Exact(ystar=dict(kind="platt", C=1.0), routed=dict(kind="shift"))
+            return P1Exact(ystar=ys, routed=dict(kind="shift", use_market=self.use_market),
+                           rest_weight=self.rest_weight)
         raise ValueError(self.base)
 
     @staticmethod
