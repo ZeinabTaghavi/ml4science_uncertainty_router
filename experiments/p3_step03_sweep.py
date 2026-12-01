@@ -29,9 +29,9 @@ OWNER = "christine"
 
 
 def cheap(factory, train, n_boot=200, seeds=range(3)):
-    cv = H.cross_validate(factory, train, n_boot=n_boot)
-    fw = H.cross_validate_forward(factory, train, n_boot=n_boot)
-    rp = H.repeated_cv(factory, train, seeds=seeds, n_boot=100)
+    cv = H.cross_validate(factory, train, n_boot=n_boot, use_market=True)
+    fw = H.cross_validate_forward(factory, train, n_boot=n_boot, use_market=True)
+    rp = H.repeated_cv(factory, train, seeds=seeds, n_boot=100, use_market=True)
     return {"cv": cv, "fw": fw, "rp": rp}
 
 

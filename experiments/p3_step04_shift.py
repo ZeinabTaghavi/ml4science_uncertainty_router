@@ -67,7 +67,7 @@ def get_scores(train, test_mix):
         else:
             cls = METHODS[key]
             kw = params.get(key, {})
-            r = H.cross_validate(lambda c=cls, w=kw: c(**w), train, n_boot=100)
+            r = H.cross_validate(lambda c=cls, w=kw: c(**w), train, n_boot=100, use_market=True)
             out[name] = r["oof_scores"]
     return out
 

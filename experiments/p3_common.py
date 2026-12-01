@@ -25,11 +25,14 @@ def load():
 
 
 def evaluate(factory, train, n_boot=N_BOOT, seeds=range(5)):
-    """The four train-only checks used by notebook 03: grouped CV, LOPO, forward chaining, repeated CV."""
-    return {"CV": H.cross_validate(factory, train, n_boot=n_boot),
-            "LOPO": H.cross_validate_lopo(factory, train, n_boot=n_boot),
-            "Forward": H.cross_validate_forward(factory, train, n_boot=n_boot),
-            "Repeated": H.repeated_cv(factory, train, seeds=seeds, n_boot=200)}
+    """The four train-only checks used by notebook 03: grouped CV, LOPO, forward chaining, repeated CV.
+
+    P3 uses the market columns, so it is a SECONDARY analysis: every run passes ``use_market=True``.
+    """
+    return {"CV": H.cross_validate(factory, train, n_boot=n_boot, use_market=True),
+            "LOPO": H.cross_validate_lopo(factory, train, n_boot=n_boot, use_market=True),
+            "Forward": H.cross_validate_forward(factory, train, n_boot=n_boot, use_market=True),
+            "Repeated": H.repeated_cv(factory, train, seeds=seeds, n_boot=200, use_market=True)}
 
 
 def word(ci):
