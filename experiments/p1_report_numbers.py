@@ -17,6 +17,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import visible  # noqa: E402
 from methods._p1_parts import P1Exact  # noqa: E402
 
 EDGES = [0, .05, .15, .3, .45, .55, .7, .85, .95, 1.0001]
@@ -25,7 +26,7 @@ if __name__ == "__main__":
     warnings.simplefilter("ignore")
     train, validation, _ = H.load_data(ROOT / "data")
     out = {}
-    ex = P1Exact(ystar=dict(kind="platt", C=1.0), routed=dict(kind="shift")).fit(H.visible_view(train))
+    ex = P1Exact(ystar=dict(kind="platt", C=1.0), routed=dict(kind="shift")).fit(visible(train))
     out["kappa"] = float(ex.rg_.reg_.coef_[-1])
     out["resid_var_y0"], out["resid_var_y1"] = ex.rg_.v_[0], ex.rg_.v_[1]
 

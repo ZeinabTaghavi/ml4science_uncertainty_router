@@ -14,7 +14,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, load_train  # noqa: E402
+from experiments.p1_common import OUT, load_train, visible  # noqa: E402
 from methods.p1_exact import P1ExactGain  # noqa: E402
 from methods.plugin_expected_gain import PluginExpectedGain  # noqa: E402
 
@@ -36,7 +36,7 @@ def fig_delta_by_p(train):
                      "share_yes": g["y"].mean()})
     t = pd.DataFrame(rows)
     t.to_csv(REP / "delta_by_pdirect.csv", index=False)
-    vis = H.visible_view(train)
+    vis = visible(train)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         pe = PluginExpectedGain().fit(vis)

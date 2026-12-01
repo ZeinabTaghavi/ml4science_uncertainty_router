@@ -12,7 +12,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, evaluate_all, load_train, table  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, load_train, table, visible  # noqa: E402
 from experiments.p1_step02_ystar import ystar_quality  # noqa: E402
 from methods._p1_parts import YStar  # noqa: E402
 from methods.p1_dt_logit import DirectLogitHelp  # noqa: E402
@@ -55,9 +55,9 @@ if __name__ == "__main__":
         q[nm] = row
     print("y* out-of-fold Brier:", q)
     # leakage audit: most influential text terms of the help model and of the y* text model (fit on all train)
-    hm = P1TextHelp(C=0.1).fit(H.visible_view(train))
+    hm = P1TextHelp(C=0.1).fit(visible(train))
     pos, neg = hm.top_terms(20)
-    ym = _TextYStar().fit(H.visible_view(train))
+    ym = _TextYStar().fit(visible(train))
     names = ym.t_.vec_.get_feature_names_out(); coef = ym.clf_.coef_[0][-len(names):]
     o = np.argsort(coef)
     audit = {"help_model_terms_routing_helps": pos, "help_model_terms_routing_hurts": neg,

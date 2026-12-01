@@ -25,6 +25,12 @@ OUT = ROOT / "outputs" / "p1"
 SCHEMES = ("cv", "lopo", "fwd")
 
 
+def visible(frame: pd.DataFrame, use_market: bool = False) -> pd.DataFrame:
+    """Exactly the frame the harness hands to ``fit()``: no ``is_augmented`` and, unless ``use_market``,
+    no market columns (``H.EXCLUDED_FEATURES``, ``H.MARKET_FEATURES``). Use ``H.strip_outcomes`` for score frames."""
+    return H._fit_view(frame, use_market)
+
+
 def load_train(encoding: str = "primary") -> pd.DataFrame:
     train, _, _ = H.load_data(ROOT / "data")
     return H.paper_encoding_view(train) if encoding == "paper" else train

@@ -9,20 +9,28 @@ import pandas as pd
 MODELS = ["deepseek", "gemini", "mini", "nano", "sonnet"]
 
 
-def engineered(frame, with_model=True, with_cost=False):
-    """Hand-made features for the tutorial methods (one row in, one row out; no statistics from other rows)."""
+def engineered(frame, with_model=True, with_cost=False, with_market=True):
+    """Hand-made features for the tutorial methods (one row in, one row out; no statistics from other rows).
+
+    ``with_market=False`` (PRIMARY analysis) uses no market column: agent uncertainty, p_direct, their square
+    and the paper-encoding disagreement flag. ``with_market=True`` (SECONDARY) adds the market features.
+    """
     d = pd.DataFrame(index=frame.index)
     p = frame["p_direct"].astype(float)
-    m = frame["external_market_probability"].astype(float)
-    d["absd"] = frame["direct_market_disagreement"].astype(float)     # |p_direct - market|
-    d["signed"] = p - m                                               # p_direct - market (sign kept)
     d["u"] = frame["direct_uncertainty"].astype(float)                # 1 - |2p - 1|
-    d["mu"] = frame["external_market_uncertainty"].astype(float)      # same formula for the market
     d["p"] = p
-    d["m"] = m
-    d["absd_x_u"] = d["absd"] * d["u"]
-    d["absd_x_mu"] = d["absd"] * d["mu"]
-    d["absd_sq"] = d["absd"] ** 2
+    if with_market:
+        m = frame["external_market_probability"].astype(float)
+        d["absd"] = frame["direct_market_disagreement"].astype(float)     # |p_direct - market|
+        d["signed"] = p - m                                               # p_direct - market (sign kept)
+        d["mu"] = frame["external_market_uncertainty"].astype(float)      # same formula for the market
+        d["m"] = m
+        d["absd_x_u"] = d["absd"] * d["u"]
+        d["absd_x_mu"] = d["absd"] * d["mu"]
+        d["absd_sq"] = d["absd"] ** 2
+    else:
+        d["u_sq"] = d["u"] ** 2
+        d["enc_dis"] = frame["direct_encoding_disagreement"].astype(float)   # primary vs paper encoding differ
     if with_cost:
         d["log_cost"] = np.log1p(frame["direct_total_cost"].astype(float))
         d["tools"] = frame["direct_tool_calls"].astype(float)

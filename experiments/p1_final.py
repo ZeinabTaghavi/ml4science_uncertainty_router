@@ -110,7 +110,7 @@ def write_submission(check=False):
         warnings.simplefilter("ignore")
         m = H._fit_method(final_factory(), train, "submission fit")             # train only, hidden columns removed
         score = H._score_method(m, test, "submission test")                     # harness checks: stateless, finite
-        gain = m.base_.expected_gain(H.visible_view(H.strip_outcomes(test)))    # P1-exact expected Delta (not the ranked score)
+        gain = m.base_.expected_gain(H.strip_outcomes(test))    # P1-exact expected Delta (not the ranked score)
     sub = pd.DataFrame({"row_id": test["row_id"], "predicted_brier_improvement": gain, "routing_score": score,
                         "route_at_primary_budget": H.route_top_fraction(test, score, H.PRIMARY_FRACTION)})
     sub = template[["row_id"]].merge(sub, on="row_id", how="left")
