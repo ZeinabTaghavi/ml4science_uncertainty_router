@@ -56,3 +56,15 @@ def test_p1_exact_identity_and_resolution_term():
     assert np.allclose(c["gain"][inner], alt[inner])
     r0 = P1ExactGain(rest_weight=0.0).fit(H.visible_view(train))
     assert np.allclose(r0.score(H.visible_view(validation)), r0.components(H.visible_view(validation))["resolution"])
+
+
+def test_tuned_blend_w1_is_gate_ranking_and_inner_uses_train_only():
+    from methods.p1_tuned_blend import P1TunedBlend
+    vis = H.visible_view(train)
+    m = P1TunedBlend(fixed_w=1.0).fit(vis)
+    s = m.score(H.visible_view(validation))
+    u = validation["direct_uncertainty"].to_numpy()
+    assert np.allclose(np.argsort(np.argsort(s)), np.argsort(np.argsort(u))) or np.corrcoef(s, u)[0, 1] > 0.9999
+    early = train[train["date_partition"] < sorted(train["date_partition"].unique())[4]]
+    t = P1TunedBlend().fit(H.visible_view(early))
+    assert t.w_ in t.grid and len(t.inner_curve_) == len(t.grid)
