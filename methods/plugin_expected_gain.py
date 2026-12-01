@@ -10,14 +10,16 @@ happens, the expected Brier gain of routing would be exactly
 i.e. "how far the cheap forecast is from the truth" minus "how far the expensive forecast is expected to be".
 We never know y*, so we plug in estimates (hence "plug-in"):
 
-* y*      : a logistic regression on logit(p_direct) and logit(market probability), fitted on training outcomes.
-* p_routed: predicted from p_direct, the market probability and the model name (ridge). The *true* routed
-            forecast is only an auxiliary training target; it is never needed when scoring.
+* y*      : a logistic regression on logit(p_direct) and model dummies (a re-calibration of the agent);
+            with ``use_market=True`` also logit(market probability) (secondary ablation only).
+* p_routed: predicted from p_direct and the model name (ridge); with ``use_market=True`` also the market
+            probability. The *true* routed forecast is only an auxiliary training target.
 * sigma2  : per-model leftover variance of p_routed, so noisy routed forecasts are valued less.
 
 score = (p_direct - y*)^2 - (p_routed_hat - y*)^2 - sigma2_model
 ``PluginGateBlend`` adds ``beta`` times the agent's centred uncertainty. (beta was looked at on train CV only.)
-Outcomes (y, p_routed) are used inside ``fit()`` only.
+Outcomes (y, p_routed) are used inside ``fit()`` only. The primary analysis is ``use_market=False``; run the
+market variant through the harness with ``use_market=True`` (otherwise the market columns are hidden).
 """
 import numpy as np
 from sklearn.linear_model import LogisticRegression, Ridge
@@ -33,28 +35,32 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
-def _design(f):
-    X = np.c_[f["p_direct"].to_numpy(float), f["external_market_probability"].to_numpy(float)]
-    D = np.stack([(f["model"] == m).to_numpy(float) for m in MODELS], 1)
-    return np.c_[X, D]
+def _dummies(f):
+    return np.stack([(f["model"] == m).to_numpy(float) for m in MODELS], 1)
 
 
 class PluginExpectedGain(RouterMethod):
     name = "plugin_expected_gain"
 
-    def __init__(self, C=1.0, alpha=1.0, use_market_in_ystar=True):
-        self.C, self.alpha, self.use_market_in_ystar = C, alpha, use_market_in_ystar
-        self.n_features_ = 2 + len(MODELS)
+    def __init__(self, C=1.0, alpha=1.0, use_market=False):
+        self.C, self.alpha, self.use_market = C, alpha, use_market
+        self.n_features_ = 1 + int(use_market) + len(MODELS)
 
     def _z(self, f):
         cols = [_logit(f["p_direct"])]
-        if self.use_market_in_ystar:
+        if self.use_market:
             cols.append(_logit(f["external_market_probability"]))
-        return np.c_[tuple(cols)]
+        return np.c_[tuple(cols) + (_dummies(f),)]
+
+    def _design(self, f):
+        cols = [f["p_direct"].to_numpy(float)]
+        if self.use_market:
+            cols.append(f["external_market_probability"].to_numpy(float))
+        return np.c_[tuple(cols) + (_dummies(f),)]
 
     def fit(self, frame):
-        self.ystar_ = LogisticRegression(C=self.C).fit(self._z(frame), frame["y"].astype(int).to_numpy())
-        X = _design(frame)
+        self.ystar_ = LogisticRegression(C=self.C, max_iter=1000).fit(self._z(frame), frame["y"].astype(int).to_numpy())
+        X = self._design(frame)
         self.reg_ = Ridge(alpha=self.alpha).fit(X, frame["p_routed"].to_numpy(float))
         res = frame["p_routed"].to_numpy(float) - self.reg_.predict(X)
         self.s2_ = {m: float(np.mean(res[(frame["model"] == m).to_numpy()] ** 2))
@@ -65,7 +71,7 @@ class PluginExpectedGain(RouterMethod):
     def expected_gain(self, frame):
         ys = self.ystar_.predict_proba(self._z(frame))[:, 1]
         pd_ = frame["p_direct"].to_numpy(float)
-        pr = np.clip(self.reg_.predict(_design(frame)), 0, 1)
+        pr = np.clip(self.reg_.predict(self._design(frame)), 0, 1)
         s2 = frame["model"].map(self.s2_).to_numpy(float)
         return (pd_ - ys) ** 2 - (pr - ys) ** 2 - s2
 

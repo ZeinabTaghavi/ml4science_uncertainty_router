@@ -57,6 +57,14 @@ rows per block, chosen at random) and ``market_gate`` (route by ``direct_market_
 Sign convention: every difference in this module is **method minus reference** in mean Brier,
 so a NEGATIVE number means the method is better.
 
+Market columns and ``is_augmented`` (supervisor decision of 2026-11-28)
+-------------------------------------------------------------------------
+The primary analysis uses NO market columns (``MARKET_COLUMNS``). Every evaluation function takes
+``use_market=False`` (default): the market columns are then removed from the frames that ``fit()`` and
+``score()`` see. ``use_market=True`` is the secondary (ablation) run. ``is_augmented`` is always hidden:
+it encodes how the outcomes were used to build the data. The ``market_gate`` reference policy is still
+computed by the harness for comparison. :func:`paper_encoding_view` gives the encoding sensitivity check.
+
 Secondary robustness checks: :func:`cross_validate_lopo` (leave one date_partition out),
 :func:`cross_validate_forward` (train on earlier partitions, test on the next one) and
 :func:`repeated_cv` (several fold seeds).
@@ -89,6 +97,7 @@ __all__ = [
     "evaluate_route", "baselines_table", "cross_validate", "cross_validate_lopo",
     "cross_validate_forward", "repeated_cv", "final_run", "log_result",
     "cluster_bootstrap_mean", "paired_diff_ci", "strip_outcomes", "fmt_ci", "DEFAULT_LOG",
+    "MARKET_COLUMNS", "ALWAYS_HIDDEN", "DEFAULT_FEATURES", "hidden_columns", "visible_view", "paper_encoding_view",
 ]
 
 SEED = 433                  # same seed as the official evaluator and notebook 01
@@ -118,6 +127,47 @@ CATEGORICAL_FEATURES = ["model", "source"]
 FEATURE_COLUMNS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 #: Columns a method may see when scoring (= columns of the hidden test file).
 TEST_COLUMNS = IDENTIFIER_COLUMNS + TEXT_COLUMNS + FEATURE_COLUMNS
+#: External-market columns: removed from fit()/score() frames unless ``use_market=True`` (secondary analysis).
+MARKET_COLUMNS = ["external_market_probability", "external_market_uncertainty", "direct_market_disagreement"]
+#: Never shown to a method: encodes how outcomes were used to build the data (is_augmented == 1 implies y == 1).
+ALWAYS_HIDDEN = ["is_augmented"]
+#: Default input of FeatureBuilder: every non-text pre-routing feature except the hidden ones
+#: (market columns are dropped automatically when the frame does not contain them).
+DEFAULT_FEATURES = [c for c in FEATURE_COLUMNS if c not in ALWAYS_HIDDEN]
+
+
+def hidden_columns(use_market: bool = False) -> list[str]:
+    """Columns removed from what ``fit()`` / ``score()`` see: ``is_augmented`` always, market columns unless ``use_market``."""
+    return list(ALWAYS_HIDDEN) + ([] if use_market else list(MARKET_COLUMNS))
+
+
+def visible_view(frame: pd.DataFrame, use_market: bool = False) -> pd.DataFrame:
+    """Copy of ``frame`` without :func:`hidden_columns` (what a method is allowed to see)."""
+    return frame.drop(columns=[c for c in hidden_columns(use_market) if c in frame.columns]).copy()
+
+
+_PAPER_SWAP = {"p_direct": "p_direct_paper_encoding", "direct_uncertainty": "direct_uncertainty_paper_encoding",
+               "p_routed": "p_routed_paper_encoding", "brier_direct": "brier_direct_paper_encoding",
+               "brier_routed": "brier_routed_paper_encoding", "brier_improvement": "brier_improvement_paper_encoding",
+               "route_improves_brier": "route_improves_brier_paper_encoding"}
+
+
+def paper_encoding_view(frame: pd.DataFrame) -> pd.DataFrame:
+    """Encoding sensitivity check: a copy in which the primary probability / Brier columns are replaced by their
+    ``_paper_encoding`` versions (Chapter 3 encoding). ``yhat_direct`` / ``yhat_routed`` are recomputed as
+    ``p >= 0.5`` and ``delta`` follows ``brier_improvement``. Columns that are absent (e.g. outcomes in the test
+    file) are skipped. Every evaluation function can be run on this view unchanged."""
+    out = frame.copy()
+    for primary, paper in _PAPER_SWAP.items():
+        if primary in out.columns and paper in out.columns:
+            out[primary] = out[paper].to_numpy()
+    if "yhat_direct" in out.columns:
+        out["yhat_direct"] = (out["p_direct"] >= 0.5).astype(int)
+    if "yhat_routed" in out.columns and "p_routed" in out.columns:
+        out["yhat_routed"] = (out["p_routed"] >= 0.5).astype(int)
+    if "delta" in out.columns:
+        out["delta"] = out["brier_improvement"].to_numpy()
+    return out
 
 
 class LeakageError(ValueError):
@@ -210,9 +260,11 @@ def check_feature_columns(feature_cols: Iterable[str], test: pd.DataFrame | None
     return cols
 
 
-def get_feature_columns(train: pd.DataFrame, test: pd.DataFrame) -> list[str]:
-    """Default features: ``FEATURE_COLUMNS`` that exist in BOTH train and test, after the guard."""
-    cols = [c for c in FEATURE_COLUMNS if c in train.columns and c in test.columns]
+def get_feature_columns(train: pd.DataFrame, test: pd.DataFrame, use_market: bool = False) -> list[str]:
+    """Default features: ``FEATURE_COLUMNS`` that exist in BOTH train and test, after the guard, minus
+    :func:`hidden_columns` (``is_augmented`` always; market columns unless ``use_market``)."""
+    hide = set(hidden_columns(use_market))
+    cols = [c for c in FEATURE_COLUMNS if c in train.columns and c in test.columns and c not in hide]
     return check_feature_columns(cols, test)
 
 
@@ -235,11 +287,18 @@ class FeatureBuilder:
 
     def __init__(self, feature_cols: Sequence[str] | None = None, standardize: bool = True,
                  clip: float | None = 5.0):
-        self.feature_cols = check_feature_columns(FEATURE_COLUMNS if feature_cols is None else feature_cols)
+        self.default_ = feature_cols is None
+        self.feature_cols = check_feature_columns(DEFAULT_FEATURES if feature_cols is None else feature_cols)
         self.standardize = standardize
         self.clip = clip
 
     def fit(self, frame: pd.DataFrame) -> "FeatureBuilder":
+        if self.default_:                      # default list: use what the harness lets the method see
+            self.feature_cols = [c for c in self.feature_cols if c in frame.columns]
+        missing = [c for c in self.feature_cols if c not in frame.columns]
+        if missing:
+            raise KeyError(f"FeatureBuilder: columns {missing} are not in the frame. Market columns are hidden "
+                           f"unless the harness is called with use_market=True; is_augmented is always hidden.")
         self.num_cols_ = [c for c in self.feature_cols if c in NUMERIC_FEATURES]
         self.cat_cols_ = [c for c in self.feature_cols if c in CATEGORICAL_FEATURES]
         num = frame[self.num_cols_].astype(float)
@@ -513,14 +572,14 @@ def _new_method(factory, created: list):
     return method
 
 
-def _fit_method(method, frame: pd.DataFrame, where: str):
-    fitted = method.fit(frame.copy())            # a copy: a method cannot change the harness' frame
+def _fit_method(method, frame: pd.DataFrame, where: str, use_market: bool = False):
+    fitted = method.fit(visible_view(frame, use_market))   # a copy without hidden columns
     if fitted is None:
         raise RuntimeError(f"{where}: fit() returned None. End fit() with `return self`.")
     return fitted
 
 
-def _score_method(method, frame: pd.DataFrame, where: str) -> np.ndarray:
+def _score_method(method, frame: pd.DataFrame, where: str, use_market: bool = False) -> np.ndarray:
     """Score the outcome-free frame, validate the output, and run two guard checks:
 
     * a constant score is legal but useless (all ties are broken by ``row_id``): it raises a warning;
@@ -528,7 +587,7 @@ def _score_method(method, frame: pd.DataFrame, where: str) -> np.ndarray:
       rule "score() is stateless" and makes CV scores incomparable with the final run: it raises ``ValueError``.
       The check re-scores the first rows alone and compares.
     """
-    stripped = strip_outcomes(frame)
+    stripped = visible_view(strip_outcomes(frame), use_market)
     arr = _score_core(method, stripped, where)
     if np.ptp(arr) == 0:
         warnings.warn(f"{where}: score() is constant, so every row ties and the routing decision is decided "
@@ -629,7 +688,7 @@ def _summary(comp: dict, fraction: float, n_features: float, extra: dict) -> dic
     return s
 
 
-def _run_folds(method_factory, frame: pd.DataFrame, folds, label: str = "fold"):
+def _run_folds(method_factory, frame: pd.DataFrame, folds, label: str = "fold", use_market: bool = False):
     """Fit a fresh method per fold on the fold's fit part only; return (oof scores, n_features list, config hash)."""
     oof = np.full(len(frame), np.nan)
     created: list = []
@@ -639,8 +698,8 @@ def _run_folds(method_factory, frame: pd.DataFrame, folds, label: str = "fold"):
     for k, (tr_idx, va_idx) in enumerate(folds):
         where = f"{label} {k}"
         method = probe if k == 0 else _new_method(method_factory, created)
-        method = _fit_method(method, frame.iloc[tr_idx], where)
-        oof[va_idx] = _score_method(method, frame.iloc[va_idx], where)
+        method = _fit_method(method, frame.iloc[tr_idx], where, use_market)
+        oof[va_idx] = _score_method(method, frame.iloc[va_idx], where, use_market)
         n_features.append(float(getattr(method, "n_features_", float("nan"))))
     return oof, n_features, chash
 
@@ -654,7 +713,8 @@ def _oof_result(frame, oof, fraction, n_boot, n_features, chash, extra) -> dict:
 
 
 def cross_validate(method_factory: Callable[[], RouterMethod], train: pd.DataFrame, folds=None,
-                   fraction: float = PRIMARY_FRACTION, n_boot: int = 1000, fold_seed: int = SEED) -> dict:
+                   fraction: float = PRIMARY_FRACTION, n_boot: int = 1000, fold_seed: int = SEED,
+                   use_market: bool = False) -> dict:
     """Out-of-fold evaluation of a method on the TRAIN set.
 
     For each fold a fresh method is fitted on a COPY of the other folds and scores the held-out
@@ -683,15 +743,15 @@ def cross_validate(method_factory: Callable[[], RouterMethod], train: pd.DataFra
     if folds is None:
         folds = make_folds(train, seed=fold_seed)
     _check_folds(train, folds, require_cover=True)
-    oof, n_features, chash = _run_folds(method_factory, train, folds)
+    oof, n_features, chash = _run_folds(method_factory, train, folds, use_market=use_market)
     res = _oof_result(train, oof, fraction, n_boot, n_features, chash,
-                      {"n_folds": len(folds), "fold_seed": "custom" if custom else fold_seed})
+                      {"n_folds": len(folds), "fold_seed": "custom" if custom else fold_seed, "use_market": use_market})
     res["folds"] = folds
     return res
 
 
 def cross_validate_lopo(method_factory: Callable[[], RouterMethod], train: pd.DataFrame,
-                        fraction: float = PRIMARY_FRACTION, n_boot: int = 1000) -> dict:
+                        fraction: float = PRIMARY_FRACTION, n_boot: int = 1000, use_market: bool = False) -> dict:
     """Leave-one-date_partition-out CV on train: hold out each time period in turn.
 
     A harsher, time-aware robustness check than random grouped folds (the fit part contains later
@@ -702,15 +762,16 @@ def cross_validate_lopo(method_factory: Callable[[], RouterMethod], train: pd.Da
     parts = train["date_partition"].to_numpy()
     folds = [(np.where(parts != p)[0], np.where(parts == p)[0]) for p in sorted(set(parts))]
     _check_folds(train, folds, require_cover=True)
-    oof, n_features, chash = _run_folds(method_factory, train, folds, label="held-out partition")
-    res = _oof_result(train, oof, fraction, n_boot, n_features, chash, {"n_folds": len(folds), "fold_seed": "lopo"})
+    oof, n_features, chash = _run_folds(method_factory, train, folds, label="held-out partition", use_market=use_market)
+    res = _oof_result(train, oof, fraction, n_boot, n_features, chash,
+                      {"n_folds": len(folds), "fold_seed": "lopo", "use_market": use_market})
     res["folds"] = folds
     return res
 
 
 def cross_validate_forward(method_factory: Callable[[], RouterMethod], train: pd.DataFrame,
                            fraction: float = PRIMARY_FRACTION, n_boot: int = 1000,
-                           first_test_partition: int = 4) -> dict:
+                           first_test_partition: int = 4, use_market: bool = False) -> dict:
     """Forward-chaining CV on train: for the k-th date_partition (k >= ``first_test_partition``, 1-based)
     fit on all EARLIER partitions and score partition k. Closest to the real train -> validation -> test
     situation. Only the rows of the scored partitions are evaluated (baselines are computed on the
@@ -724,17 +785,18 @@ def cross_validate_forward(method_factory: Callable[[], RouterMethod], train: pd
     col = train["date_partition"].to_numpy()
     folds = [(np.where(col < p)[0], np.where(col == p)[0]) for p in parts[first_test_partition - 1:]]
     _check_folds(train, folds, require_cover=False)
-    oof, n_features, chash = _run_folds(method_factory, train, folds, label="forward partition")
+    oof, n_features, chash = _run_folds(method_factory, train, folds, label="forward partition", use_market=use_market)
     rows = np.where(np.isfinite(oof))[0]
     sub = train.iloc[rows]
     res = _oof_result(sub, oof[rows], fraction, n_boot, n_features, chash,
-                      {"n_folds": len(folds), "fold_seed": "forward"})
+                      {"n_folds": len(folds), "fold_seed": "forward", "use_market": use_market})
     res.update(rows=rows, evaluated_partitions=list(parts[first_test_partition - 1:]), folds=folds)
     return res
 
 
 def repeated_cv(method_factory: Callable[[], RouterMethod], train: pd.DataFrame, seeds=range(5),
-                fraction: float = PRIMARY_FRACTION, n_boot: int = 200, n_splits: int = 5) -> dict:
+                fraction: float = PRIMARY_FRACTION, n_boot: int = 200, n_splits: int = 5,
+                use_market: bool = False) -> dict:
     """Repeat :func:`cross_validate` with several fold seeds to see how much the result depends on the split.
 
     Returns ``{"per_seed": DataFrame(seed, brier, vs_always_direct, vs_uncertainty_gate, ...),
@@ -746,7 +808,7 @@ def repeated_cv(method_factory: Callable[[], RouterMethod], train: pd.DataFrame,
     rows = []
     for seed in seeds:
         r = cross_validate(method_factory, train, folds=make_folds(train, n_splits, seed), fraction=fraction,
-                           n_boot=n_boot, fold_seed=seed)
+                           n_boot=n_boot, fold_seed=seed, use_market=use_market)
         rows.append({"seed": seed, "brier": r["summary"]["brier"], "vs_always_direct": r["diffs"]["vs_always_direct"][0],
                      "vs_uncertainty_gate": r["diffs"]["vs_uncertainty_gate"][0],
                      "vs_random_matched": r["diffs"]["vs_random_matched"][0],
@@ -836,7 +898,7 @@ def log_result(name: str, owner: str, summary_dict: dict, path: str | Path | Non
 def final_run(method_factory: Callable[[], RouterMethod], train: pd.DataFrame, validation: pd.DataFrame,
               final: bool = False, fraction: float = PRIMARY_FRACTION, n_boot: int = 1000,
               name: str | None = None, owner: str = "unknown", notes: str = "",
-              log_path: str | Path | None = "default") -> dict:
+              log_path: str | Path | None = "default", use_market: bool = False) -> dict:
     """ONE evaluation on the validation set, for the method you already chose on train CV.
 
     Refuses (``RuntimeError``) unless ``final=True``. ``train`` must be the train split and
@@ -881,12 +943,12 @@ def final_run(method_factory: Callable[[], RouterMethod], train: pd.DataFrame, v
                       "Use the shared log so the team can see how often validation was used.", stacklevel=2)
         print("!!! WARNING: validation look not logged (log_path=None) !!!")
     print(f"Validation look #{look} (method {name!r}, owner {owner!r})")
-    method = _fit_method(probe, train, "final_run fit")
-    scores = _score_method(method, validation, "final_run validation")
+    method = _fit_method(probe, train, "final_run fit", use_market)
+    scores = _score_method(method, validation, "final_run validation", use_market)
     route = route_top_fraction(validation, scores, fraction)
     comp = _compare(validation, route, fraction, n_boot, SEED)
     summary = _summary(comp, fraction, float(getattr(method, "n_features_", float("nan"))),
-                       {"config_hash": chash, "n_boot": n_boot, "fold_seed": "n/a"})
+                       {"config_hash": chash, "n_boot": n_boot, "fold_seed": "n/a", "use_market": use_market})
     if path is not None:
         log_result(name, owner, summary, path, notes=notes, final=True)
     return {"scores": scores, "route": route, "look_no": look, **comp, "summary": summary}
