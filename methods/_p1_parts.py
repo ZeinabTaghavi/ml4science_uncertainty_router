@@ -255,3 +255,120 @@ class P1Modular(RouterMethod):
         if self.beta:
             g = g + self.beta * (frame["direct_uncertainty"].to_numpy(float) - self.u_mean_)
         return g
+
+
+# ------------------------------------------------------------------------- routed forecast given Y
+class RoutedGivenY:
+    """Model of p_routed conditional on the pre-routing row x AND the outcome Y (Y is known in training only).
+
+    Gives m_y(x) = E[p_routed | x, Y=y] and v_y(x) = Var[p_routed | x, Y=y] for y in {0, 1}, so that at scoring
+    time Y can be integrated out with y*:  E[(p_routed - Y)^2 | x] = y* [(1-m1)^2 + v1] + (1-y*) [m0^2 + v0].
+
+    kind:
+      * ``shift``     one ridge on the RoutedMean design + Y  (m1 - m0 = kappa, one number);
+      * ``shift_pm``  + Y x model dummies (kappa per model, L2-shrunk);
+      * ``separate``  two RoutedMean fits, on the Y=1 rows and on the Y=0 rows.
+    var: ``per_y`` (residual variance per outcome), ``per_y_model`` (per outcome and model, shrunk to per_y with
+    weight n/(n+k_var)), ``none``.
+    """
+
+    def __init__(self, kind="shift", mean_kind="linear_pm", alpha=1.0, var="per_y", k_var=30.0, extra=False):
+        self.kind, self.mean_kind, self.alpha, self.var, self.k_var, self.extra = kind, mean_kind, alpha, var, k_var, extra
+
+    def _base(self):
+        return RoutedMean(kind=self.mean_kind, alpha=self.alpha, extra=self.extra)
+
+    def _Xy(self, f, y, fit=False):
+        X = self.base_._X(f, fit=fit)
+        y = np.asarray(y, float)[:, None]
+        parts = [X, y]
+        if self.kind == "shift_pm":
+            parts.append(model_dummies(f) * y)
+        return np.hstack(parts)
+
+    def fit(self, frame):
+        y = frame["y"].to_numpy(float)
+        t = frame["p_routed"].to_numpy(float)
+        if self.kind == "separate":
+            self.m1_ = self._base().fit(frame[y == 1])
+            self.m0_ = self._base().fit(frame[y == 0])
+            pred = np.where(y == 1, self.m1_.predict(frame), self.m0_.predict(frame))
+        else:
+            self.base_ = self._base()
+            self.reg_ = Ridge(alpha=self.alpha).fit(self._Xy(frame, y, fit=True), t)
+            pred = np.clip(self.reg_.predict(self._Xy(frame, y)), 0, 1)
+        r2 = (t - pred) ** 2
+        self.v_ = {k: float(r2[y == k].mean()) for k in (0, 1)}
+        self.vm_ = {}
+        if self.var == "per_y_model":
+            for k in (0, 1):
+                for m in MODELS:
+                    mask = (y == k) & (frame["model"] == m).to_numpy()
+                    w = mask.sum() / (mask.sum() + self.k_var)
+                    self.vm_[(k, m)] = w * (float(r2[mask].mean()) if mask.any() else 0.0) + (1 - w) * self.v_[k]
+        return self
+
+    def moments(self, frame):
+        n = len(frame)
+        if self.kind == "separate":
+            m1, m0 = self.m1_.predict(frame), self.m0_.predict(frame)
+        else:
+            m1 = np.clip(self.reg_.predict(self._Xy(frame, np.ones(n))), 0, 1)
+            m0 = np.clip(self.reg_.predict(self._Xy(frame, np.zeros(n))), 0, 1)
+        if self.var == "none":
+            v1 = v0 = np.zeros(n)
+        elif self.var == "per_y":
+            v1, v0 = np.full(n, self.v_[1]), np.full(n, self.v_[0])
+        else:
+            mod = frame["model"].astype(str).to_numpy()
+            v1 = np.array([self.vm_.get((1, m), self.v_[1]) for m in mod])
+            v0 = np.array([self.vm_.get((0, m), self.v_[0]) for m in mod])
+        return m1, m0, v1, v0
+
+
+class P1Exact(RouterMethod):
+    """P1 with the routed forecast modelled conditional on the outcome (no plug-in approximation):
+
+    score = E[Brier_direct | x] - E[Brier_routed | x]
+          = y* (1-p)^2 + (1-y*) p^2  -  { y* [(1-m1)^2 + v1] + (1-y*) [m0^2 + v0] }   (+ beta x centred uncertainty)
+
+    Compared with the plug-in this keeps the term 2 Cov(p_routed, Y | x), i.e. the information the routed run
+    adds about the outcome.
+    """
+
+    name = "p1_exact_modular"
+
+    def __init__(self, ystar=None, routed=None, beta=0.0, rest_weight=1.0):
+        self.ystar = ystar if ystar is not None else dict(kind="spline", C=0.1)
+        self.routed = routed if routed is not None else dict(kind="shift")
+        self.beta = beta
+        self.rest_weight = rest_weight
+
+    def fit(self, frame):
+        self.ys_ = YStar(**self.ystar).fit(frame)
+        self.rg_ = RoutedGivenY(**self.routed).fit(frame)
+        self.u_mean_ = float(frame["direct_uncertainty"].mean())
+        return self
+
+    def components(self, frame):
+        ys = self.ys_.predict(frame)
+        p = frame["p_direct"].to_numpy(float)
+        m1, m0, v1, v0 = self.rg_.moments(frame)
+        e_bd = ys * (1 - p) ** 2 + (1 - ys) * p ** 2
+        e_br = ys * ((1 - m1) ** 2 + v1) + (1 - ys) * (m0 ** 2 + v0)
+        kappa = m1 - m0
+        resolution = (2 * kappa - kappa ** 2) * ys * (1 - ys)
+        return {"ystar": ys, "m1": m1, "m0": m0, "v1": v1, "v0": v0, "e_brier_direct": e_bd,
+                "e_brier_routed": e_br, "gain": e_bd - e_br, "resolution": resolution}
+
+    def expected_gain(self, frame):
+        """Exact gain if ``rest_weight`` = 1; with ``rest_weight`` = 0 only the resolution term
+        (2 kappa - kappa^2) y*(1-y*) is kept (a calibrated uncertainty gate when kappa is constant)."""
+        c = self.components(frame)
+        return c["resolution"] + self.rest_weight * (c["gain"] - c["resolution"])
+
+    def score(self, frame):
+        g = self.expected_gain(frame)
+        if self.beta:
+            g = g + self.beta * (frame["direct_uncertainty"].to_numpy(float) - self.u_mean_)
+        return g

@@ -41,3 +41,18 @@ def test_p1_modular_matches_formula_and_runs_in_harness():
     assert np.allclose(c["gain"], (p - c["ystar"]) ** 2 - (c["p_routed_hat"] - c["ystar"]) ** 2 - c["sigma2"])
     r = H.cross_validate(P1Modular, train, n_boot=10)
     assert np.isfinite(r["oof_scores"]).all()
+
+
+def test_p1_exact_identity_and_resolution_term():
+    from methods.p1_exact import P1ExactGain
+    m = P1ExactGain(routed_kind="shift", var="none").fit(H.visible_view(train))
+    c = m.components(H.visible_view(validation))
+    p, ys, m1, m0 = validation["p_direct"].to_numpy(), c["ystar"], c["m1"], c["m0"]
+    # with m1 = m0 + kappa and no residual variance: gain = (p-y*)^2 - (m-y*)^2 + (2k - k^2) y*(1-y*), m = m0 + k y*
+    k = m1 - m0
+    mbar = m0 + k * ys
+    inner = (m0 > 0) & (m1 < 1)
+    alt = (p - ys) ** 2 - (mbar - ys) ** 2 + (2 * k - k ** 2) * ys * (1 - ys)
+    assert np.allclose(c["gain"][inner], alt[inner])
+    r0 = P1ExactGain(rest_weight=0.0).fit(H.visible_view(train))
+    assert np.allclose(r0.score(H.visible_view(validation)), r0.components(H.visible_view(validation))["resolution"])
