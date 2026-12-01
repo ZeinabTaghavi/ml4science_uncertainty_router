@@ -10,7 +10,8 @@ class P1ExactGain(P1Exact):
     name = "p1_exact"
 
     def __init__(self, ystar_kind="spline", ystar_C=0.1, routed_kind="shift", mean_kind="linear_pm", alpha=1.0,
-                 var="per_y", beta=0.0, extra=False, rest_weight=1.0):
+                 var="per_y", beta=0.0, extra=False, rest_weight=1.0, var_alpha=10.0):
         super().__init__(ystar=dict(kind=ystar_kind, C=ystar_C),
-                         routed=dict(kind=routed_kind, mean_kind=mean_kind, alpha=alpha, var=var, extra=extra),
+                         routed=dict(kind=routed_kind, mean_kind=mean_kind, alpha=alpha, var=var, extra=extra,
+                                     var_alpha=var_alpha),
                          beta=beta, rest_weight=rest_weight)

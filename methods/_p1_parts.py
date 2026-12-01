@@ -269,11 +269,14 @@ class RoutedGivenY:
       * ``shift_pm``  + Y x model dummies (kappa per model, L2-shrunk);
       * ``separate``  two RoutedMean fits, on the Y=1 rows and on the Y=0 rows.
     var: ``per_y`` (residual variance per outcome), ``per_y_model`` (per outcome and model, shrunk to per_y with
-    weight n/(n+k_var)), ``none``.
+    weight n/(n+k_var)), ``hetero`` (per outcome, ridge on squared residuals with a spline of p_direct and model
+    terms, penalty ``var_alpha``), ``none``.
     """
 
-    def __init__(self, kind="shift", mean_kind="linear_pm", alpha=1.0, var="per_y", k_var=30.0, extra=False):
+    def __init__(self, kind="shift", mean_kind="linear_pm", alpha=1.0, var="per_y", k_var=30.0, extra=False,
+                 var_alpha=10.0):
         self.kind, self.mean_kind, self.alpha, self.var, self.k_var, self.extra = kind, mean_kind, alpha, var, k_var, extra
+        self.var_alpha = var_alpha
 
     def _base(self):
         return RoutedMean(kind=self.mean_kind, alpha=self.alpha, extra=self.extra)
@@ -300,6 +303,8 @@ class RoutedGivenY:
         r2 = (t - pred) ** 2
         self.v_ = {k: float(r2[y == k].mean()) for k in (0, 1)}
         self.vm_ = {}
+        if self.var == "hetero":            # variance as a smooth function of p_direct and model, per outcome
+            self.vh_ = {k: RoutedVar("hetero", alpha=self.var_alpha).fit(frame[y == k], (t - pred)[y == k]) for k in (0, 1)}
         if self.var == "per_y_model":
             for k in (0, 1):
                 for m in MODELS:
@@ -317,6 +322,8 @@ class RoutedGivenY:
             m0 = np.clip(self.reg_.predict(self._Xy(frame, np.zeros(n))), 0, 1)
         if self.var == "none":
             v1 = v0 = np.zeros(n)
+        elif self.var == "hetero":
+            v1, v0 = self.vh_[1].predict(frame), self.vh_[0].predict(frame)
         elif self.var == "per_y":
             v1, v0 = np.full(n, self.v_[1]), np.full(n, self.v_[0])
         else:
