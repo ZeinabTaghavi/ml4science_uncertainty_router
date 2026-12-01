@@ -106,6 +106,25 @@ def main_table():
     print(t.round(4).to_string())
 
 
+def fig_validation_curve():
+    """Validation budget curve from the saved single look (results/p1_final; no refit, no rescoring)."""
+    p = ROOT / "results" / "p1_final" / "validation_budget_curve.csv"
+    if not p.exists():
+        return
+    c = pd.read_csv(p)
+    base = pd.read_csv(ROOT / "results" / "p1_final" / "validation_baselines.csv", index_col=0)
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    g = c[c.run == "primary"]
+    ax.plot(g["budget"], g["gate brier"], "s--", color="grey", label="uncertainty gate")
+    ax.plot(g["budget"], g["brier"], "o-", label="P1 tuned blend (pre-registered, no market)")
+    m = c[c.run == "market_twin"]
+    ax.plot(m["budget"], m["brier"], "^:", label="market twin (secondary)")
+    ax.axhline(base.loc["always_direct", "brier"], color="black", lw=0.8, label="always direct")
+    ax.set_xlabel("budget: share routed per model x date_partition block"); ax.set_ylabel("validation Brier (lower = better)")
+    ax.set_title("Validation (single look, 170 rows / 34 questions)"); ax.legend(fontsize=8); ax.grid(alpha=.3)
+    fig.tight_layout(); fig.savefig(FIG / "validation_budget_curve.png", dpi=130); plt.close(fig)
+
+
 def covariate_shift():
     """Feature-only comparison of p_direct between the splits (no outcomes used)."""
     tr, va, te = H.load_data(ROOT / "data")
@@ -125,4 +144,5 @@ if __name__ == "__main__":
     fig_blend_curve()
     main_table()
     covariate_shift()
+    fig_validation_curve()
     print("figures in", FIG)
