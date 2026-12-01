@@ -41,9 +41,18 @@ def _threshold_on_train(train):
 FINAL_DIR = ROOT / "results" / "p1_final"            # committed: everything from the single validation look
 
 
+def already_looked(log=None) -> bool:
+    """True if the shared log already holds a final (validation) row for the pre-registered P1 method."""
+    log = pd.read_csv(log or H.DEFAULT_LOG, dtype=str, keep_default_na=False)
+    return bool(((log["stage"] == "final") & (log["owner"] == OWNER) & (log["name"] == FINAL_NAME)).any())
+
+
 def run_validation():
     """The ONE validation look. Everything that will ever be reported from validation is computed here, from the
     scores of this single call, and written to results/p1_final/ (committed) and copied into the Google Doc."""
+    if already_looked():
+        raise RuntimeError(f"{FINAL_NAME!r} already has its single validation look in {H.DEFAULT_LOG}; it is never "
+                           f"repeated (the harness guard keys on the code hash, so this script checks the name too).")
     train, validation, _ = H.load_data(ROOT / "data")
     FINAL_DIR.mkdir(parents=True, exist_ok=True)
     out = {}
