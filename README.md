@@ -101,13 +101,14 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 | `methods/p1_shifted_gate.py` | Asymmetric tent of `p_direct` with peak and slope ratio chosen inside `fit()`, optionally bagged and row-weighted (R2 Steps 4-5) |
 | `methods/p1_recency.py` | Recency-weighted routers: half-life of the time-decay weights chosen inside `fit()` by an inner forward criterion (round 2, R3 Step 1) |
 | `methods/p1_pooled.py` | Partial pooling across LLMs: shared slopes plus per-LLM deviations with a relative penalty chosen inside `fit()` (R3 Step 2) |
+| `methods/p1_rank_ensemble.py` | Equal-weight average of the training-score percentiles of four routers, nothing selected (R4 Step 1) |
 | `methods/p1_sentinel_gate.py` | Gate with the unparsed 0.5 sentinel ranked last or first (sensitivity check, R3 Step 3) |
 | `experiments/p1_common.py` | Evaluation driver: all four CV schemes, fold spread, Holm correction, cost, logging |
 | `experiments/p1_stats.py` | Clustered bootstrap, Spearman, Holm, per-fold spread (no I/O) |
 | `experiments/p1_plots.py` | Plotting only: shared figure helpers, EDA and ablation figures |
 | `experiments/p1_plots_results.py` | Plotting only: result figures (budget curves, per-LLM forest plot, Delta vs p_direct, train vs validation, learning curve); imports the helpers of `p1_plots.py` |
 | `experiments/p1_eda.py` | Data exploration: inventory, distributions, target, univariate signal, redundancy, covariate shift |
-| `experiments/p1_step01_*.py` ... `p1_step26_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3) |
+| `experiments/p1_step01_*.py` ... `p1_step27_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4) |
 | `experiments/p1_figures.py`, `p1_report_numbers.py` | Round-0 report figures and the report numbers from the step outputs |
 | `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
 | `experiments/p1_reproduce.py` | Runs everything above in order |
@@ -148,4 +149,5 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step24_recency.py` | `outputs/p1/step24/{recency,half_life_per_fold}.csv` | ~8 min (8 processes) |
 | `python experiments/p1_step25_half.py` | `outputs/p1/step25/{half_bin,sentinel_gate}.csv` | ~1 min |
 | `python experiments/p1_step26_pooled.py` | `outputs/p1/step26/{pooled,chosen_per_fold}.csv` | ~40 s |
-| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~48 min (measured end to end, 2026-12-03, after round 3) |
+| `python experiments/p1_step27_rank_ensemble.py` | `outputs/p1/step27/rank_ensemble.csv` | ~1 min (8 processes) |
+| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~44 min (measured end to end, 2026-12-03, after round 4) |
