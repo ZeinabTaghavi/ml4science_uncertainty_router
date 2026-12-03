@@ -108,7 +108,7 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 | `experiments/p1_plots.py` | Plotting only: shared figure helpers, EDA and ablation figures |
 | `experiments/p1_plots_results.py` | Plotting only: result figures (budget curves, per-LLM forest plot, Delta vs p_direct, train vs validation, learning curve); imports the helpers of `p1_plots.py` |
 | `experiments/p1_eda.py` | Data exploration: inventory, distributions, target (also by LLM x p_direct bin), univariate signal, redundancy, covariate shift |
-| `experiments/p1_step01_*.py` ... `p1_step28_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4; 28: round 2, R5, grouped CV with routing inside each held-out fold, the check of the cross-fold scaling caveat of the harness's grouped CV) |
+| `experiments/p1_step01_*.py` ... `p1_step29_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4; 28: round 2, R5, grouped CV with routing inside each held-out fold, the check of the cross-fold scaling caveat of the harness's grouped CV; 29: round 2, R6, the same check for every router of the report) |
 | `experiments/p1_figures.py`, `p1_report_numbers.py` | Round-0 report figures and the report numbers from the step outputs |
 | `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
 | `experiments/p1_reproduce.py` | Runs everything above in order |
@@ -153,4 +153,5 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step26_pooled.py` | `outputs/p1/step26/{pooled,chosen_per_fold}.csv` | ~40 s |
 | `python experiments/p1_step27_rank_ensemble.py` | `outputs/p1/step27/rank_ensemble.csv` | ~1 min (8 processes) |
 | `python experiments/p1_step28_within_fold.py` | `outputs/p1/step28/within_fold.csv`, `within_fold_runs.csv` | ~1 min (8 processes) |
+| `python experiments/p1_step29_within_fold_all.py` | `outputs/p1/step29/within_fold_all.csv` (one row per router and study, Holm per study), `within_fold_all_runs.csv` | ~25 min (32 processes) |
 | `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~45 min (measured end to end, 2026-12-03, after round 5) |

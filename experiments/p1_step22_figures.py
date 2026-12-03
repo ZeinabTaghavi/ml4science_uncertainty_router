@@ -1,7 +1,8 @@
 """Round 2, R2 Step 7: data and figures for the results section (train only; validation only from saved numbers).
 
-python experiments/p1_step22_figures.py   (about 5 min; run p1_step17_fit_gap.py and p1_step23 first)
-  -> outputs/p1/step22/{budget, per_model, delta_by_p, routed_share_by_p, train_vs_validation_long}.csv
+python experiments/p1_step22_figures.py   (about 5 min; run p1_step17_fit_gap.py, p1_step23 and p1_step28 first)
+  -> outputs/p1/step22/{budget, per_model, delta_by_p, routed_share_by_p, routing_differences,
+     train_vs_validation_long}.csv
   -> outputs/p1/figures/{budget_curves_ci, per_model_forest, delta_frontier, train_vs_validation,
      learning_curve}.png   (plotting in experiments/p1_plots_results.py)
 The final PNGs are copied to results/p1_figures/ (committed) by experiments/p1_reproduce.py.
@@ -87,14 +88,48 @@ def frontier(train, routes) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def train_vs_validation_long() -> pd.DataFrame:
-    """Long format of outputs/p1/step17/train_vs_validation.csv for the figure (parses 'est [lo, hi]')."""
+    """Long format of outputs/p1/step17/train_vs_validation.csv for the figure (parses 'est [lo, hi]').
+
+    The grouped-CV row is labelled "harness rule" and followed by the same comparison with routing inside each
+    held-out fold (outputs/p1/step28/within_fold_runs.csv, fold seed 433; Section 6 of the report).
+    """
     tv = pd.read_csv(OUT / "step17" / "train_vs_validation.csv")
+    w = pd.read_csv(OUT / "step28" / "within_fold_runs.csv")
+    w = w[(w["method"] == "p1_tuned_blend_exact_lopo") & (w["seed"] == H.SEED)].iloc[0]
     rows = []
     for _, r in tv.iterrows():
+        ev = r["evaluation"].replace(" (saved)", "").replace("grouped 5-fold CV", "grouped CV, harness rule")
         for comp in ("method - gate", "method - always direct"):
             est, lo, hi = (float(x) for x in r[comp].replace("[", "").replace("]", "").replace(",", "").split())
-            rows.append({"evaluation": r["evaluation"].replace(" (saved)", ""), "comparison": comp,
-                         "est": est, "lo": lo, "hi": hi})
+            rows.append({"evaluation": ev, "comparison": comp, "est": est, "lo": lo, "hi": hi})
+        if "grouped" in ev:
+            rows += [{"evaluation": "train, grouped CV, within folds", "comparison": "method - gate",
+                      "est": w["within vs gate"], "lo": w["within lo"], "hi": w["within hi"]},
+                     {"evaluation": "train, grouped CV, within folds", "comparison": "method - always direct",
+                      "est": w["within vs direct"], "lo": w["within vs direct lo"], "hi": w["within vs direct hi"]}]
+    return pd.DataFrame(rows)
+
+
+def routing_differences(train, routes) -> pd.DataFrame:
+    """Where each learned router's difference to the gate comes from, per LLM x p_direct bin (LOPO routes).
+
+    For the rows routed by the method but not the gate (row Brier changes by -Delta) and by the gate but not the
+    method (+Delta), the table gives their counts and the contribution of the bin to the mean Brier difference
+    method minus gate over all 714 rows (negative = the method gains there). Bins as in experiments/p1_eda.py.
+    """
+    b = pd.cut(train["p_direct"], [0, .3, .45, .55, .7, 1.0001], right=False).astype(str).to_numpy()
+    d, gate, n = train["brier_improvement"].to_numpy(float), routes["uncertainty gate"], len(train)
+    rows = []
+    for k, r in routes.items():
+        if k == "uncertainty gate":
+            continue
+        only_m, only_g = (r == 1) & (gate == 0), (gate == 1) & (r == 0)
+        for m in P.MODELS:
+            for lab in sorted(set(b)):
+                cell = (train["model"].to_numpy() == m) & (b == lab)
+                rows.append({"method": k, "model": m, "bin": lab, "n": int(cell.sum()),
+                             "method only": int((cell & only_m).sum()), "gate only": int((cell & only_g).sum()),
+                             "contribution": float((-d[cell & only_m]).sum() + d[cell & only_g].sum()) / n})
     return pd.DataFrame(rows)
 
 
@@ -106,6 +141,7 @@ if __name__ == "__main__":
     tabs = {"budget": budget_table(train), "per_model": per_model(train, routes),
             "train_vs_validation_long": train_vs_validation_long()}
     tabs["delta_by_p"], tabs["routed_share_by_p"] = frontier(train, routes)
+    tabs["routing_differences"] = routing_differences(train, routes)
     for k, t in tabs.items():
         t.to_csv(out / f"{k}.csv", index=False)
     P.fig_budget(tabs["budget"])

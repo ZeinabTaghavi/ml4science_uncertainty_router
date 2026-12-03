@@ -19,7 +19,6 @@ route 31.5%.) "pooled" repeats the harness rule on the same scores, so pooled mi
 cross-fold artifact.
 """
 import sys
-import warnings
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -29,7 +28,7 @@ from scipy.stats import norm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, load_train, log_diagnostic  # noqa: E402
+from experiments.p1_common import OUT, api_notices_hidden, load_train, log_diagnostic  # noqa: E402
 from experiments.p1_stats import holm  # noqa: E402
 from experiments.p1_step14_main_table import candidates as main_candidates  # noqa: E402
 from experiments.p1_step21_shifted_gate import candidates as shifted_candidates  # noqa: E402
@@ -95,17 +94,20 @@ def route_within_folds(frame: pd.DataFrame, score, folds, quotas: dict) -> np.nd
     return route
 
 
-def one_run(args) -> dict:
-    """Out-of-fold scores of one router on the split of one seed; method minus gate, pooled and within-fold."""
+def one_run(args, factory=None) -> dict:
+    """Out-of-fold scores of one router on the split of one seed; method minus gate, pooled and within-fold.
+
+    Args:
+        args: (router name, fold seed).
+        factory: name -> zero-argument router factory (default: this step's ``candidates()``).
+    """
     name, seed = args
+    factory = factory or (lambda n: candidates()[n])
     train = load_train()
     folds = H.make_folds(train, seed=seed)
     quotas = fold_quotas(train, folds)
-    with warnings.catch_warnings():
-        # scikit-learn API notices only; ConvergenceWarnings are counted inside the methods
-        warnings.simplefilter("ignore", FutureWarning)
-        warnings.simplefilter("ignore", DeprecationWarning)
-        res = H.cross_validate(candidates()[name], train, folds=folds, n_boot=10, fold_seed=seed)
+    with api_notices_hidden():
+        res = H.cross_validate(factory(name), train, folds=folds, n_boot=10, fold_seed=seed)
     oof, groups = res["oof_scores"], train["split_group_id"].to_numpy()
     u = train["direct_uncertainty"].to_numpy(float)
     out = {"method": name, "seed": seed}
@@ -115,12 +117,20 @@ def one_run(args) -> dict:
         n_boot = 1000 if seed == H.SEED else 200
         est, lo, hi = H.paired_diff_ci(mine, gate, groups, n_boot, H.SEED)
         out.update({f"{kind} vs gate": est, f"{kind} lo": lo, f"{kind} hi": hi,
-                    f"{kind} route rate": float(rule(oof).mean()), f"{kind} brier": float(mine.mean())})
+                    f"{kind} route rate": float(rule(oof).mean()), f"{kind} brier": float(mine.mean()),
+                    f"{kind} gate brier": float(gate.mean())})
+    direct = H._row_brier(train, np.zeros(len(train), dtype=int))
+    est, lo, hi = H.paired_diff_ci(H._row_brier(train, route_within_folds(train, oof, folds, quotas)), direct, groups,
+                                   1000 if seed == H.SEED else 200, H.SEED)
+    out.update({"within vs direct": est, "within vs direct lo": lo, "within vs direct hi": hi})
     return out
 
 
 def summarise(runs: pd.DataFrame) -> pd.DataFrame:
-    """One row per router: grouped CV (seed 433) pooled and within-fold with CI, repeated-CV mean (sd) of both."""
+    """One row per router: grouped CV (seed 433) pooled and within-fold with CI, repeated-CV mean (sd) of both.
+
+    Holm correction of the within-fold p-values over all non-gate routers in ``runs`` (one family).
+    """
     rows = []
     for name, g in runs.groupby("method", sort=False):
         s, rep = g[g["seed"] == H.SEED].iloc[0], g[g["seed"] != H.SEED]

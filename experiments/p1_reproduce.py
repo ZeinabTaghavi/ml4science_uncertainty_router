@@ -22,8 +22,9 @@ STEPS = ["p1_step01_baseline.py", "p1_step02_ystar.py", "p1_step03_exact.py", "p
          "p1_step08_ablations.py", "p1_step09_text.py", "p1_step12_datacard_baselines.py",
          "p1_eda.py", "p1_step13_feature_sets.py", "p1_step14_main_table.py", "p1_step15_group_ablation.py",
          "p1_step16_hparams.py", "p1_step17_fit_gap.py", "p1_step18_covariance.py", "p1_step19_rank.py",
-         "p1_step20_nested.py", "p1_step21_shifted_gate.py", "p1_step23_learning_curve.py", "p1_step22_figures.py",
-         "p1_step24_recency.py", "p1_step25_half.py", "p1_step26_pooled.py", "p1_step27_rank_ensemble.py", "p1_step28_within_fold.py",
+         "p1_step20_nested.py", "p1_step21_shifted_gate.py", "p1_step23_learning_curve.py", "p1_step28_within_fold.py",
+         "p1_step22_figures.py",
+         "p1_step24_recency.py", "p1_step25_half.py", "p1_step26_pooled.py", "p1_step27_rank_ensemble.py", "p1_step29_within_fold_all.py",
          "p1_figures.py", "p1_report_numbers.py"]
 REPORT_FIGURES = ["eda_target.png", "eda_univariate.png", "eda_shift.png", "delta_frontier.png", "ablation_groups.png",
                   "budget_curves_ci.png", "per_model_forest.png", "train_vs_validation.png", "learning_curve.png",
