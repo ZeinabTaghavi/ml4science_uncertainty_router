@@ -32,7 +32,9 @@ def inner_lopo_brier(factory, frame, fraction=PRIMARY_FRACTION) -> float:
         frame: training frame (with outcomes; never validation or test).
         fraction: routed share per model x date block.
     Returns:
-        Mean row Brier over all held-out partitions.
+        Mean row Brier over all held-out partitions, or ``inf`` if the candidate cannot be fitted on one of the
+        inner training folds (e.g. a forward-chaining blend on a fold with too few date partitions); such a
+        candidate is then not available in this outer fold.
     """
     parts = frame["date_partition"].to_numpy()
     losses = []
@@ -40,7 +42,10 @@ def inner_lopo_brier(factory, frame, fraction=PRIMARY_FRACTION) -> float:
         tr, va = frame[parts != p], frame[parts == p]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            m = factory().fit(tr)
+            try:
+                m = factory().fit(tr)
+            except ValueError:
+                return float("inf")
         losses.append(routed_brier(va, route_top_fraction(va, m.score(va), fraction)))
     return float(np.concatenate(losses).mean())
 

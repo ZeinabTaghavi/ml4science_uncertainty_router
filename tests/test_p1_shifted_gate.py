@@ -39,3 +39,13 @@ def test_nested_select_picks_lowest_inner_brier():
     m = P1NestedSelect({"gate": UncertaintyGate, "shifted": P1ShiftedGate}).fit(visible(train))
     assert m.chosen_ == min(m.inner_brier_, key=m.inner_brier_.get)
     assert repr(m.candidates["gate"]) == "gate"
+
+
+def test_nested_select_skips_candidates_that_cannot_be_fitted():
+    """A candidate that raises ValueError on an inner fold gets inner Brier inf and is not chosen."""
+    class Broken:
+        def fit(self, frame):
+            raise ValueError("too few partitions")
+
+    m = P1NestedSelect({"broken": Broken, "gate": UncertaintyGate}).fit(visible(_train()))
+    assert m.inner_brier_["broken"] == float("inf") and m.chosen_ == "gate"
