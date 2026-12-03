@@ -13,8 +13,26 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+from sklearn.exceptions import ConvergenceWarning
 
 from router_harness import PRIMARY_FRACTION, RouterMethod, route_top_fraction
+
+
+def count_convergence_warnings(fn):
+    """Call ``fn()`` and return (result, number of sklearn ConvergenceWarnings it raised).
+
+    ConvergenceWarnings are counted (not hidden silently). Library API notices (FutureWarning,
+    DeprecationWarning, e.g. scikit-learn's announcements of changed defaults) are dropped because they say nothing
+    about the fit; every other warning is re-raised.
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        out = fn()
+    n = sum(issubclass(w.category, ConvergenceWarning) for w in caught)
+    for w in caught:
+        if not issubclass(w.category, (ConvergenceWarning, FutureWarning, DeprecationWarning)):
+            warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    return out, n
 
 
 def routed_brier(frame, route) -> np.ndarray:
@@ -40,12 +58,10 @@ def inner_lopo_brier(factory, frame, fraction=PRIMARY_FRACTION) -> float:
     losses = []
     for p in sorted(set(parts)):
         tr, va = frame[parts != p], frame[parts == p]
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            try:
-                m = factory().fit(tr)
-            except ValueError:
-                return float("inf")
+        try:
+            m, _ = count_convergence_warnings(lambda: factory().fit(tr))
+        except ValueError:
+            return float("inf")
         losses.append(routed_brier(va, route_top_fraction(va, m.score(va), fraction)))
     return float(np.concatenate(losses).mean())
 
@@ -81,14 +97,14 @@ class P1NestedSelect(RouterMethod):
         """Score every candidate by inner LOPO on ``frame``, keep the best (ties: first in dict order), refit it.
 
         Returns:
-            self, with ``inner_brier_`` (name -> inner Brier), ``chosen_`` and the refitted ``model_``.
+            self, with ``inner_brier_`` (name -> inner Brier), ``chosen_``, the refitted ``model_`` and
+            ``n_convergence_warnings_`` of the refit.
         """
         self.inner_brier_ = {k: inner_lopo_brier(f, frame, self.fraction) for k, f in self.candidates.items()}
         best = min(self.inner_brier_.values())
         self.chosen_ = next(k for k, v in self.inner_brier_.items() if v <= best + 1e-12)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            self.model_ = self.candidates[self.chosen_]().fit(frame)
+        self.model_, self.n_convergence_warnings_ = count_convergence_warnings(
+            lambda: self.candidates[self.chosen_]().fit(frame))
         return self
 
     def score(self, frame):

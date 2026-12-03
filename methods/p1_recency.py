@@ -21,14 +21,12 @@ Base routers (``base``):
 """
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 from sklearn.linear_model import LogisticRegressionCV
 
 from methods._p1_fe_parts import C_GRID, inner_folds
 from methods._p1_features import P1Features
-from methods.p1_nested_select import routed_brier
+from methods.p1_nested_select import count_convergence_warnings, routed_brier
 from methods.p1_shifted_gate import P1ShiftedGate
 from router_harness import PRIMARY_FRACTION, SEED, RouterMethod, route_top_fraction, target_help
 
@@ -113,9 +111,8 @@ class P1Recency(RouterMethod):
             losses = []
             for q in parts[-k:]:
                 tr, te = frame[p < q], frame[p == q]
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    m = self._fit_base(tr, h)
+                m, n = count_convergence_warnings(lambda: self._fit_base(tr, h))
+                self.n_convergence_warnings_ += n
                 losses.append(routed_brier(te, route_top_fraction(te, m.score(te), self.fraction)))
             out[h] = float(np.concatenate(losses).mean())
         return out
@@ -124,17 +121,18 @@ class P1Recency(RouterMethod):
         """Choose the half-life by the inner forward criterion (largest h on ties), then refit on ``frame``.
 
         Returns:
-            self, with ``inner_brier_`` (half-life -> inner Brier), ``half_life_`` and the fitted ``model_``.
+            self, with ``inner_brier_`` (half-life -> inner Brier), ``half_life_``, the fitted ``model_`` and
+            ``n_convergence_warnings_`` (ConvergenceWarnings over all inner and final fits).
         """
+        self.n_convergence_warnings_ = 0
         self.inner_brier_ = self.inner_forward(frame)
         if self.inner_brier_:
             best = min(self.inner_brier_.values())
             self.half_life_ = max(h for h, v in self.inner_brier_.items() if v <= best + 1e-12)
         else:
             self.half_life_ = np.inf
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            self.model_ = self._fit_base(frame, self.half_life_)
+        self.model_, n = count_convergence_warnings(lambda: self._fit_base(frame, self.half_life_))
+        self.n_convergence_warnings_ += n
         return self
 
     def score(self, frame):
