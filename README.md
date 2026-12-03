@@ -153,5 +153,5 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step26_pooled.py` | `outputs/p1/step26/{pooled,chosen_per_fold}.csv` | ~40 s |
 | `python experiments/p1_step27_rank_ensemble.py` | `outputs/p1/step27/rank_ensemble.csv` | ~1 min (8 processes) |
 | `python experiments/p1_step28_within_fold.py` | `outputs/p1/step28/within_fold.csv`, `within_fold_runs.csv` | ~1 min (8 processes) |
-| `python experiments/p1_step29_within_fold_all.py` | `outputs/p1/step29/within_fold_all.csv` (one row per router and study, Holm per study), `within_fold_all_runs.csv` | ~25 min (32 processes) |
-| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~45 min (measured end to end, 2026-12-03, after round 5) |
+| `python experiments/p1_step29_within_fold_all.py` | `outputs/p1/step29/within_fold_all.csv` (one row per router and study, Holm per study), `within_fold_all_runs.csv` | ~1.5 min (32 processes) |
+| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~42 min (measured end to end, 2026-12-03, after round 6) |

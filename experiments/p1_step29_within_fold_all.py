@@ -1,6 +1,6 @@
 """Round 6, R6 Step 1: grouped and repeated CV with routing inside each held-out fold for EVERY router of the report.
 
-python experiments/p1_step29_within_fold_all.py   -> outputs/p1/step29/within_fold_all.csv   (about 25 min, 32 processes)
+python experiments/p1_step29_within_fold_all.py   -> outputs/p1/step29/within_fold_all.csv   (about 1.5 min, 32 processes)
 
 Step 28 showed that the harness's grouped CV, which ranks the out-of-fold scores of five fold models together inside
 each LLM x date block, gives advantages over the gate that disappear when every routing decision stays inside one
