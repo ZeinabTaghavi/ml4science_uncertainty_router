@@ -6,7 +6,6 @@ Writes outputs/p1/step07/budget.csv and outputs/p1/figures/budget_curves.png; lo
 method x budget x scheme (owner zeinab).
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, OWNER, load_train  # noqa: E402
+from experiments.p1_common import OUT, OWNER, load_train, hide_api_notices  # noqa: E402
 from methods.p1_dt_logit import DirectLogitHelp  # noqa: E402
 from methods.p1_exact import P1ExactGain  # noqa: E402
 from methods.p1_tuned_blend import P1TunedBlend  # noqa: E402
@@ -53,7 +52,7 @@ def oof_scores(fn, factory, train):
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     train = load_train()
     records = []
     for scheme, fn in SCHEMES.items():

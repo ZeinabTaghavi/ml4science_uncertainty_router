@@ -12,7 +12,6 @@ Round 3 adds the tuned gradient-boosting model (fe_gbm_F1), the most flexible le
 """
 import os
 import sys
-import warnings
 from pathlib import Path
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -23,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
 from multiprocessing import Pool  # noqa: E402
 
-from experiments.p1_common import OUT, load_train, log_diagnostic, visible  # noqa: E402
+from experiments.p1_common import OUT, load_train, log_diagnostic, visible, api_notices_hidden  # noqa: E402
 from experiments.p1_stats import cluster_boot, row_brier  # noqa: E402
 from methods.p1_fe_direct import FEDirect  # noqa: E402
 from methods.p1_shifted_gate import P1ShiftedGate  # noqa: E402
@@ -52,8 +51,7 @@ def lopo_route(factory, train, share, seed) -> np.ndarray:
     score = np.zeros(len(train))
     for p in sorted(set(parts)):
         fit_frame = subsample_questions(train[parts != p], share, seed)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
+        with api_notices_hidden():
             m = factory().fit(visible(fit_frame))
         score[parts == p] = m.score(H.strip_outcomes(train[parts == p]))
     return H.route_top_fraction(train, score)

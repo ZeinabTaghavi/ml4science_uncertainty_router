@@ -10,7 +10,6 @@ python experiments/p1_report_numbers.py  -> outputs/p1/report/report_numbers.csv
   results/p1_final/validation_extras_posthoc.csv. Later runs read that file and never read validation outcomes again.
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import visible  # noqa: E402
+from experiments.p1_common import visible, hide_api_notices  # noqa: E402
 from methods._p1_parts import P1Exact  # noqa: E402
 
 EDGES = [0, .05, .15, .3, .45, .55, .7, .85, .95, 1.0001]
@@ -53,7 +52,7 @@ def validation_extras(validation):
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     train, validation, _ = H.load_data(ROOT / "data")
     out = {}
     ex = P1Exact(ystar=dict(kind="platt", C=1.0), routed=dict(kind="shift")).fit(visible(train))

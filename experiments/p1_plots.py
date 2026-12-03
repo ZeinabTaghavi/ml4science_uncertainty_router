@@ -22,6 +22,7 @@ plt.rcParams.update({"font.size": 9, "axes.titlesize": 9.5, "axes.labelsize": 9,
 
 
 def _save(fig, name):
+    """Lay out ``fig`` and save it as outputs/p1/figures/<name> (200 dpi)."""
     FIG.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
     fig.savefig(FIG / name, dpi=200)
@@ -29,6 +30,7 @@ def _save(fig, name):
 
 
 def _box_by_model(ax, tr, values, label):
+    """Box plot of ``values`` per LLM on ``ax`` (LLM colours of COLORS)."""
     data = [values[tr["model"].to_numpy() == m] for m in MODELS]
     bp = ax.boxplot(data, tick_labels=MODELS, patch_artist=True, widths=.6, flierprops=dict(markersize=2))
     for patch, m in zip(bp["boxes"], MODELS):
@@ -60,6 +62,7 @@ def fig_distributions(tr):
 
 
 def _ci_bars(ax, t, label_col, color="#4c72b0"):
+    """Mean Delta with 95% CI error bars per row of ``t``; x labels show the level and n."""
     x = np.arange(len(t))
     ax.errorbar(x, t["mean_delta"], yerr=[t["mean_delta"] - t["lo"], t["hi"] - t["mean_delta"]], fmt="o",
                 color=color, capsize=3)
@@ -144,11 +147,42 @@ def eda_figures(tr, va, te, tabs):
     fig_univariate(tabs["univariate"])
     fig_redundancy(tabs["redundancy"])
     fig_shift(tabs["shift"], tabs["p_bins_by_split"], tabs["adversarial"])
+    fig_model_p(tabs["model_by_p"])
+
+
+def fig_model_p(t):
+    """Mean Delta per LLM x p_direct bin (train) as a heat map; each cell shows the mean, its 95% CI and n.
+
+    Args:
+        t: outputs/p1/eda/model_by_p.csv (model, bin, n, mean_delta, lo, hi).
+    """
+    bins = list(dict.fromkeys(t.sort_values("bin")["bin"]))
+    v = t.pivot(index="model", columns="bin", values="mean_delta").reindex(index=MODELS, columns=bins)
+    fig, ax = plt.subplots(figsize=(7.0, 3.0))
+    lim = np.nanmax(np.abs(v.to_numpy()))
+    im = ax.imshow(v.to_numpy(), cmap="RdBu", vmin=-lim, vmax=lim, aspect="auto")
+    for _, r in t.iterrows():
+        i, j = MODELS.index(r["model"]), bins.index(r["bin"])
+        ci = "" if np.isnan(r["lo"]) else f"\n[{r['lo']:+.2f}, {r['hi']:+.2f}]"
+        dark = abs(r["mean_delta"]) > 0.6 * lim                       # white text on the darkest cells
+        ax.text(j, i, f"{r['mean_delta']:+.3f}{ci}\nn={int(r['n'])}", ha="center", va="center", fontsize=6.5,
+                color="white" if dark else "black")
+    for i, j in zip(*np.where(v.isna().to_numpy())):
+        ax.text(j, i, "no rows", ha="center", va="center", fontsize=6.5, color="grey")
+    ax.set_xticks(range(len(bins)), [f"p_direct\n{b}" for b in bins], fontsize=7.5)
+    ax.set_yticks(range(len(MODELS)), MODELS)
+    fig.colorbar(im, ax=ax, label="mean Delta (> 0: routing helps)")
+    _save(fig, "eda_model_p.png")
 
 
 def _ci_cols(t, col):
+    """Split a column of "est [lo, hi]" strings into three float arrays."""
     v = t[col].str.extract(r"([+-][\d.]+) \[([+-][\d.]+), ([+-][\d.]+)\]").astype(float)
     return v[0].to_numpy(), v[1].to_numpy(), v[2].to_numpy()
+
+
+PLACE_TITLE = {"logit": "logistic model", "gbm": "gradient boosting", "exact_ystar": "P1-exact: y* model",
+               "exact_routed": "P1-exact: routed model"}
 
 
 def fig_ablation(t):
@@ -164,7 +198,7 @@ def fig_ablation(t):
             m, lo, hi = _ci_cols(g, col)
             ax.errorbar(m, y + dy, xerr=[m - lo, hi - m], fmt="o", ms=3, color=color, capsize=1.5, lw=.8, label=lab)
         ax.axvline(0, color="black", lw=.8); ax.axhline(4.5, color="grey", lw=.6, ls=":")
-        ax.set_title(place.replace("_", " "), fontsize=8.5); ax.tick_params(axis="x", labelsize=7)
+        ax.set_title(PLACE_TITLE[place], fontsize=8.5); ax.tick_params(axis="x", labelsize=7)
     axes[0].set_yticks(np.arange(len(order))); axes[0].set_yticklabels(order, fontsize=7.5); axes[0].invert_yaxis()
     h, lab = axes[0].get_legend_handles_labels()
     fig.legend(h, lab, loc="upper center", ncol=2, fontsize=7.5, frameon=False)

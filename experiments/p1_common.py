@@ -13,6 +13,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")     # one thread per process: much
 import json
 import sys
 import warnings
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,33 @@ if str(ROOT) not in sys.path:
 
 import router_harness as H  # noqa: E402
 from experiments.p1_stats import fold_spread, holm  # noqa: E402
+from methods.p1_nested_select import count_convergence_warnings  # noqa: E402
 from scipy.stats import norm  # noqa: E402
+
+
+def hide_api_notices() -> None:
+    """Hide only library API notices (FutureWarning, DeprecationWarning, e.g. scikit-learn's announcements of
+    changed defaults) for the rest of the process. ConvergenceWarnings and every other warning stay visible;
+    ``evaluate_all`` also counts the ConvergenceWarnings of each method (``n_convergence_warnings``)."""
+    warnings.simplefilter("ignore", FutureWarning)
+    warnings.simplefilter("ignore", DeprecationWarning)
+
+
+@contextmanager
+def api_notices_hidden():
+    """Context manager form of :func:`hide_api_notices` (the filter is restored on exit)."""
+    with warnings.catch_warnings():
+        hide_api_notices()
+        yield
+
+
+@contextmanager
+def log_skips_hidden():
+    """Hide only the harness notice that an identical log row already exists (a rerun appends nothing)."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="log_result: identical row")
+        yield
+
 
 OWNER = "zeinab"
 OUT = ROOT / "outputs" / "p1"
@@ -54,6 +81,7 @@ def load_train(encoding: str = "primary") -> pd.DataFrame:
 
 
 def _scheme_row(res: dict) -> dict:
+    """Flatten one harness result: Brier of method, direct and gate, cost, and the differences with CIs."""
     s, m = res["summary"], res["metrics"]
     out = {"brier": s["brier"], "direct": m["always_direct"]["brier"], "gate": m["uncertainty_gate"]["brier"],
            "agent_cost": s["agent_cost"], "direct_cost": m["always_direct"]["agent_cost"],
@@ -67,13 +95,21 @@ def _scheme_row(res: dict) -> dict:
 
 
 def _run_schemes(factory, train, kw, fraction, use_market, repeated):
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    """Run grouped CV, LOPO, forward chaining (and repeated CV) through the harness.
+
+    Returns:
+        (runs, rep, n) with the harness results per scheme, the repeated-CV result (or None) and the number of
+        scikit-learn ConvergenceWarnings raised by all fits (counted, not hidden; other warnings are re-raised).
+    """
+    def run():
+        """Evaluate in all schemes; called inside ``count_convergence_warnings``."""
         runs = {"cv": H.cross_validate(factory, train, **kw),
                 "lopo": H.cross_validate_lopo(factory, train, **kw),
                 "fwd": H.cross_validate_forward(factory, train, **kw)}
         rep = H.repeated_cv(factory, train, seeds=range(5), fraction=fraction, use_market=use_market) if repeated else None
-    return runs, rep
+        return runs, rep
+    (runs, rep), n = count_convergence_warnings(run)
+    return runs, rep, n
 
 
 def _log_runs(out: dict, step: str, notes: str) -> None:
@@ -82,8 +118,7 @@ def _log_runs(out: dict, step: str, notes: str) -> None:
     rep = out.get("rep")
     rep_note = f" repeatedCV vs_gate {rep['vs_gate_mean']:+.4f} (sd {rep['vs_gate_sd']:.4f})" if rep else ""
     for k, summary in out["_summaries"].items():
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
+        with log_skips_hidden():
             H.log_result(out["name"], OWNER, summary,
                          notes=f"{step}{label[k]}; encoding={out['encoding']}; {notes}" + (rep_note if k == "cv" else ""))
 
@@ -104,9 +139,10 @@ def evaluate_all(name: str, factory, *, use_market: bool = False, encoding: str 
     """
     train = load_train(encoding)
     tag = name + ("_mkt" if use_market else "") + ("_paper" if encoding == "paper" else "")
-    runs, rep = _run_schemes(factory, train, dict(fraction=fraction, n_boot=n_boot, use_market=use_market),
-                             fraction, use_market, repeated)
+    runs, rep, n_conv = _run_schemes(factory, train, dict(fraction=fraction, n_boot=n_boot, use_market=use_market),
+                                     fraction, use_market, repeated)
     out = {"name": tag, "use_market": use_market, "encoding": encoding, "fraction": fraction,
+           "n_convergence_warnings": n_conv,
            **{k: {**_scheme_row(v), "fold": fold_spread(v, train, fraction)} for k, v in runs.items()},
            "_summaries": {k: v["summary"] for k, v in runs.items()}}
     if rep is not None:
@@ -127,6 +163,7 @@ _POOL_CANDIDATES: dict = {}
 
 
 def _pool_worker(args):
+    """Worker of ``evaluate_many``: evaluate one candidate without logging (the parent logs)."""
     key, kw = args
     return evaluate_all(key, _POOL_CANDIDATES[key], log=False, **kw)
 
@@ -184,6 +221,7 @@ def p_from_ci(ci) -> float:
 
 
 def _fold(o, k):
+    """Mean (sd) of method minus gate across the folds of scheme ``k``, as text."""
     f = o[k].get("fold")
     return f"{f['vs_gate_mean']:+.4f} ({f['vs_gate_sd']:.4f})" if f else ""
 
@@ -202,7 +240,7 @@ def table(outs: list[dict]) -> pd.DataFrame:
                      "agent $/row (LOPO)": o["lopo"]["agent_cost"], "extra $/row": o["lopo"]["extra_cost"],
                      "gain per extra $": o["lopo"]["gain_per_extra_dollar"],
                      "p LOPO": p_from_ci(o["lopo"]["vs_uncertainty_gate"]), "p FWD": p_from_ci(o["fwd"]["vs_uncertainty_gate"]),
-                     "robust": robust(o)})
+                     "robust": robust(o), "convergence warnings": o.get("n_convergence_warnings", float("nan"))})
     t = pd.DataFrame(rows)
     adj = holm(np.r_[t["p LOPO"].to_numpy(), t["p FWD"].to_numpy()])
     t["p_holm LOPO"], t["p_holm FWD"] = adj[:len(t)], adj[len(t):]
@@ -230,6 +268,5 @@ def log_diagnostic(name: str, step: str, kind: str, brier: float = float("nan"),
     if vs_gate is not None:
         est, lo, hi = vs_gate
         summary.update(vs_uncertainty_gate=est, vs_uncertainty_gate_lo=lo, vs_uncertainty_gate_hi=hi)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with log_skips_hidden():
         H.log_result(name, OWNER, summary, notes=f"{step} [{kind}]; {notes}".rstrip("; "))

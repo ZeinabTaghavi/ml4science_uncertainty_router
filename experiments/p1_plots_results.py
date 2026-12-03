@@ -56,9 +56,9 @@ def fig_budget(b: pd.DataFrame) -> None:
     axes[0, 0].set_ylabel("Brier minus always direct\n(negative = routing helps)")
     axes[1, 0].set_ylabel("method minus gate\n(negative = better than gate)")
     h, lab = axes[0, 0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="upper center", ncol=len(lab), frameon=False)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
-    fig.savefig(FIG / "budget_curves_ci.png", dpi=200)
+    fig.legend(h, lab, loc="upper center", ncol=3, frameon=False)   # two rows: no label is cut at the edges
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.savefig(FIG / "budget_curves_ci.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 

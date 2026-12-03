@@ -4,7 +4,6 @@ plus a leakage audit of the most influential terms.
 python experiments/p1_step09_text.py
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +11,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, evaluate_all, load_train, table, visible  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, load_train, table, visible, hide_api_notices  # noqa: E402
 from experiments.p1_step02_ystar import ystar_quality  # noqa: E402
 from methods._p1_parts import YStar  # noqa: E402
 from methods.p1_dt_logit import DirectLogitHelp  # noqa: E402
@@ -21,7 +20,7 @@ from methods.p1_text import P1TextExact, P1TextHelp, _TextYStar  # noqa: E402
 
 STEP = "step09"
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     outs = [
         evaluate_all("p1_dt_logit_C0.1_notext", lambda: DirectLogitHelp(C=0.1), step=STEP, notes="no-text twin"),
         evaluate_all("p1_text_help_C0.1", lambda: P1TextHelp(C=0.1), step=STEP, notes="SECONDARY text: question+response"),

@@ -107,8 +107,8 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 | `experiments/p1_stats.py` | Clustered bootstrap, Spearman, Holm, per-fold spread (no I/O) |
 | `experiments/p1_plots.py` | Plotting only: shared figure helpers, EDA and ablation figures |
 | `experiments/p1_plots_results.py` | Plotting only: result figures (budget curves, per-LLM forest plot, Delta vs p_direct, train vs validation, learning curve); imports the helpers of `p1_plots.py` |
-| `experiments/p1_eda.py` | Data exploration: inventory, distributions, target, univariate signal, redundancy, covariate shift |
-| `experiments/p1_step01_*.py` ... `p1_step27_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4) |
+| `experiments/p1_eda.py` | Data exploration: inventory, distributions, target (also by LLM x p_direct bin), univariate signal, redundancy, covariate shift |
+| `experiments/p1_step01_*.py` ... `p1_step28_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4; 28: round 2, R5, grouped CV with routing inside each held-out fold, the check of the cross-fold scaling caveat of the harness's grouped CV) |
 | `experiments/p1_figures.py`, `p1_report_numbers.py` | Round-0 report figures and the report numbers from the step outputs |
 | `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
 | `experiments/p1_reproduce.py` | Runs everything above in order |
@@ -120,7 +120,7 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 
 ```bash
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-python -m pytest -q tests/                # about 25 s
+python -m pytest -q tests/                # about 35 s
 python experiments/p1_eda.py              # data exploration only, about 40 s
 python experiments/p1_reproduce.py        # every P1 table and figure, see below
 ```
@@ -129,7 +129,9 @@ python experiments/p1_reproduce.py        # every P1 table and figure, see below
 step that produced the final configuration, and checks that a fresh train-only fit reproduces
 `results/submission_p1.csv` (it never overwrites it). It runs on CPU only (several steps use parallel worker
 processes; `OMP_NUM_THREADS=1` is set per process). The seed is 433 everywhere (harness folds, bootstrap,
-gradient boosting, SVD). Rerunning appends a log row to `results/experiments.csv` only when a method's code or
+gradient boosting, SVD). Warnings: the scripts hide only library API notices (FutureWarning,
+DeprecationWarning); scikit-learn ConvergenceWarnings are counted per method (column `convergence warnings` of
+the step tables) and every other warning is printed. Rerunning appends a log row to `results/experiments.csv` only when a method's code or
 parameters changed (identical rows are skipped). Runtime: see the table below.
 
 | Command | Main outputs | Runtime (64-core server) |
@@ -150,4 +152,5 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step25_half.py` | `outputs/p1/step25/{half_bin,sentinel_gate}.csv` | ~1 min |
 | `python experiments/p1_step26_pooled.py` | `outputs/p1/step26/{pooled,chosen_per_fold}.csv` | ~40 s |
 | `python experiments/p1_step27_rank_ensemble.py` | `outputs/p1/step27/rank_ensemble.csv` | ~1 min (8 processes) |
+| `python experiments/p1_step28_within_fold.py` | `outputs/p1/step28/within_fold.csv`, `within_fold_runs.csv` | ~1 min (8 processes) |
 | `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~44 min (measured end to end, 2026-12-03, after round 4) |

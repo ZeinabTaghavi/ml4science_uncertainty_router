@@ -8,14 +8,13 @@ uses none of them. This script reruns the three Table 1 baselines without them, 
 python experiments/p1_step12_datacard_baselines.py
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, evaluate_all, line, table  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, line, table, hide_api_notices  # noqa: E402
 from methods._p1_direct import DirectDesign  # noqa: E402
 from methods._p1_parts import extra_raw  # noqa: E402
 from methods.p1_dt_gbm import DirectGBM  # noqa: E402
@@ -31,6 +30,7 @@ class DataCardDesign(DirectDesign):
     """DirectDesign without the encoding-disagreement column of extra_raw()."""
 
     def _raw(self, f, fit=False):
+        """Core design of DirectDesign plus the extra columns except the encoding disagreement."""
         base = super()._raw(f, fit) if not self.extra else None
         if base is not None:
             return base
@@ -103,7 +103,7 @@ CANDIDATES = {
 }
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     (OUT / STEP).mkdir(parents=True, exist_ok=True)
     outs = [evaluate_all(k, f, step=STEP, notes="Table 1 baseline, data-card columns only, no market")
             for k, f in CANDIDATES.items()]

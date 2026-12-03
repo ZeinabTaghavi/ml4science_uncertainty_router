@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import json
 import sys
-import warnings
 from pathlib import Path
 
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import log_diagnostic, OUT, ROOT, load_train, visible  # noqa: E402
+from experiments.p1_common import log_diagnostic, OUT, ROOT, load_train, visible, api_notices_hidden  # noqa: E402
 from experiments.p1_step14_main_table import candidates  # noqa: E402
 
 STEP = "step17"
@@ -25,8 +24,7 @@ STEP = "step17"
 
 def in_sample(factory, train) -> dict:
     """Fit on all train and route train by the method's own scores (optimistic: the rows were seen in fit)."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with api_notices_hidden():
         m = factory().fit(visible(train))
         score = m.score(H.strip_outcomes(train))
     route = H.route_top_fraction(train, score)

@@ -4,7 +4,6 @@ python experiments/p1_step05_tuned_blend.py
 The fixed-w rows are a transparency curve (outer CV of every w); the honest numbers are the nested ones.
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -12,12 +11,12 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, evaluate_all, load_train, table, visible  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, load_train, table, visible, hide_api_notices  # noqa: E402
 from methods.p1_tuned_blend import P1TunedBlend  # noqa: E402
 
 STEP = "step05"
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     outs = []
     for base in ("plugin", "exact"):
         for inner in ("forward", "lopo"):

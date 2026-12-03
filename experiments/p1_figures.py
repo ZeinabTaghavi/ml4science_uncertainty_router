@@ -5,7 +5,6 @@ Writes outputs/p1/figures/{delta_by_pdirect.png, blend_weight_curve.png} and out
 """
 import json
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +13,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, load_train, visible  # noqa: E402
+from experiments.p1_common import OUT, load_train, visible, api_notices_hidden  # noqa: E402
 from methods.p1_exact import P1ExactGain  # noqa: E402
 from methods.plugin_expected_gain import PluginExpectedGain  # noqa: E402
 
@@ -37,8 +36,7 @@ def fig_delta_by_p(train):
     t = pd.DataFrame(rows)
     t.to_csv(REP / "delta_by_pdirect.csv", index=False)
     vis = visible(train)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with api_notices_hidden():
         pe = PluginExpectedGain().fit(vis)
         ex = P1ExactGain(ystar_kind="platt", ystar_C=1.0).fit(vis)
     grid = np.linspace(0.01, 0.99, 99)

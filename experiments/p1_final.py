@@ -7,7 +7,6 @@ The method and its parameters are fixed here and in the Google Doc tab "Pre-regi
 validation look. Validation outcomes are never used to choose anything.
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +15,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import api_notices_hidden  # noqa: E402
 from methods.p1_tuned_blend import P1TunedBlend  # noqa: E402
 
 OWNER = "zeinab"
@@ -77,6 +77,7 @@ def run_validation():
 
 
 def _save_scores(frame, key, r, path=None):
+    """Write the validation scores and routes of one method to <path>/validation_scores_<key>.csv."""
     path = path or FINAL_DIR
     pd.DataFrame({"row_id": frame["row_id"], "model": frame["model"], "score": r["scores"],
                   "route": r["route"]}).to_csv(path / f"validation_scores_{key}.csv", index=False)
@@ -134,8 +135,7 @@ def write_submission(check=False):
     """
     train, _, test = H.load_data(ROOT / "data")
     template = pd.read_csv(ROOT / "data" / "submission_template.csv")
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with api_notices_hidden():
         m = H._fit_method(final_factory(), train, "submission fit")             # train only, hidden columns removed
         score = H._score_method(m, test, "submission test")                     # harness checks: stateless, finite
         gain = m.base_.expected_gain(H.strip_outcomes(test))    # P1-exact expected Delta (not the ranked score)

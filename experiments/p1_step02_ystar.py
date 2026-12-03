@@ -5,7 +5,6 @@ Prints (a) out-of-fold quality of y* itself (Brier / log loss vs y, grouped CV, 
 (b) the routing results of each y* variant, pure plug-in (beta=0) and blended (beta=0.15).
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +12,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, evaluate_all, load_train, table  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, load_train, table, hide_api_notices  # noqa: E402
 from methods._p1_parts import YStar  # noqa: E402
 from methods.p1_ystar import P1YStar  # noqa: E402
 
@@ -55,7 +54,7 @@ def ystar_quality(train, kw):
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     train = load_train()
     q = []
     for tag, kw in VARIANTS.items():

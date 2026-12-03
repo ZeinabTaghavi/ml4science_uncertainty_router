@@ -8,7 +8,6 @@ The final PNGs are copied to results/p1_figures/ (committed) by experiments/p1_r
 """
 import os
 import sys
-import warnings
 from pathlib import Path
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -18,7 +17,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
 from experiments import p1_plots_results as P  # noqa: E402
-from experiments.p1_common import OUT, ROOT, load_train  # noqa: E402
+from experiments.p1_common import OUT, ROOT, load_train, api_notices_hidden  # noqa: E402
 from experiments.p1_stats import cluster_boot, row_brier  # noqa: E402
 from methods.p1_fe_direct import FEDirect  # noqa: E402
 from methods.p1_shifted_gate import P1ShiftedGate  # noqa: E402
@@ -34,8 +33,8 @@ P_BINS = (0, 0.1, 0.2, 0.3, 0.45, 0.55, 0.7, 0.8, 0.9, 1.0001)
 
 
 def _quiet(f, *a, **k):
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    """Call ``f`` with library API notices hidden (other warnings stay visible)."""
+    with api_notices_hidden():
         return f(*a, **k)
 
 

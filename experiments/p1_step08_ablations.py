@@ -6,7 +6,6 @@ question fold, fit on the other 4 LLMs AND the other question folds (question-di
 accepts the folds). Secondary: market twin (use_market=True) and paper encoding.
 """
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, OWNER, evaluate_all, fmt, load_train, table  # noqa: E402
+from experiments.p1_common import OUT, OWNER, evaluate_all, fmt, load_train, table, hide_api_notices  # noqa: E402
 from methods.p1_dt_logit import DirectLogitHelp  # noqa: E402
 from methods.p1_exact import P1ExactGain  # noqa: E402
 from methods.p1_tuned_blend import P1TunedBlend  # noqa: E402
@@ -61,7 +60,7 @@ def lomo_folds(train):
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     outs = []
     for tag, kw in ABLATIONS.items():
         name = "p1_tuned_blend_" + tag.split(" ")[0]

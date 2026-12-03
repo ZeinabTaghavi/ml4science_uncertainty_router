@@ -3,18 +3,17 @@
 python experiments/p1_step04_variance.py
 """
 import sys
-import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from experiments.p1_common import OUT, evaluate_all, table  # noqa: E402
+from experiments.p1_common import OUT, evaluate_all, table, hide_api_notices  # noqa: E402
 from methods._p1_parts import P1Modular  # noqa: E402
 from methods.p1_exact import P1ExactGain  # noqa: E402
 from methods.p1_hetero import P1HeteroVar  # noqa: E402
 
 STEP = "step04"
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     outs = [evaluate_all("p1_plugin_sigma2_none", lambda: P1Modular(ystar=dict(kind="platt", C=1.0), var=dict(kind="none")),
                          step=STEP, notes="plug-in with sigma2 = 0 (ablation)"),
             evaluate_all("p1_plugin_sigma2_permodel", lambda: P1Modular(ystar=dict(kind="platt", C=1.0)),

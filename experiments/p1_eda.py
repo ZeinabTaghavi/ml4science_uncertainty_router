@@ -9,7 +9,6 @@ pre-routing covariates (shift analysis); no validation outcome is read here.
 from __future__ import annotations
 
 import sys
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +22,7 @@ from sklearn.model_selection import GroupKFold
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import hide_api_notices  # noqa: E402
 from experiments import p1_plots as P  # noqa: E402
 from experiments.p1_stats import boot_p, boot_reps, cluster_boot, holm, spearman  # noqa: E402
 from methods._p1_features import FEATURE_SPEC, P1Features  # noqa: E402
@@ -42,6 +42,7 @@ TRANSFORM = {"p_direct": ("logit (clip 0.01)", lambda s: np.log(np.clip(s, .01, 
 
 
 def _special_counts(col: str, s: pd.Series) -> str:
+    """Counts of the special codes of column ``col`` (sentinels, exact zeros) as text for the inventory."""
     checks = {"p_direct": lambda: f"p=0: {(s == 0).sum()}, p=1: {(s == 1).sum()}, p=0.5: {(s == 0.5).sum()}",
               "yhat_direct": lambda: f"-1: {(s == -1).sum()}",
               "parsable_direct": lambda: f"0: {(s == 0).sum()}",
@@ -89,6 +90,7 @@ def distributions(tr) -> pd.DataFrame:
 
 
 def _ci_mean(g, col):
+    """Mean of ``col`` with a 95% question-clustered bootstrap CI (500 resamples)."""
     return cluster_boot(g, lambda f: f[col].mean(), n_boot=500)
 
 
@@ -135,6 +137,22 @@ def univariate(tr) -> pd.DataFrame:
     return out
 
 
+def delta_by_model_p(tr) -> pd.DataFrame:
+    """Mean Delta (95% question-clustered CI) for every LLM x p_direct bin (train).
+
+    Coarser bins than Figure 4 (about 140 rows per LLM): [0, 0.3), [0.3, 0.45), [0.45, 0.55), [0.55, 0.7),
+    [0.7, 1]. Shows whether the routing gain near 0.5 is shared by the LLMs or carried by one of them.
+    """
+    edges = [0, .3, .45, .55, .7, 1.0001]
+    b = pd.cut(tr["p_direct"], edges, right=False)
+    rows = []
+    for (model, k), g in tr.groupby([tr["model"], b], observed=True):
+        m, lo, hi = _ci_mean(g, "delta") if len(g) > 1 else (g["delta"].mean(), np.nan, np.nan)
+        rows.append({"model": model, "bin": str(k), "n": len(g), "mean_delta": m, "lo": lo, "hi": hi,
+                     "share_delta_pos": (g["delta"] > 0).mean()})
+    return pd.DataFrame(rows)
+
+
 def binned_delta(tr, col, edges) -> pd.DataFrame:
     """Mean Delta (95% clustered CI) in bins of one feature (for the univariate figure)."""
     b = pd.cut(tr[col], edges, include_lowest=True)
@@ -152,6 +170,7 @@ def redundancy(tr) -> pd.DataFrame:
 
 
 def _smd(a, b):
+    """Standardised mean difference of b relative to a (pooled sd); 0 if both are constant."""
     sd = np.sqrt((a.var() + b.var()) / 2)
     return (b.mean() - a.mean()) / sd if sd > 0 else 0.0
 
@@ -171,12 +190,14 @@ def shift_table(tr, va, te) -> pd.DataFrame:
 
 
 def _shift_row(name, a, b, c):
+    """Means, standardised differences and KS statistics of one feature: train vs validation and test."""
     return {"feature": name, "mean_train": a.mean(), "mean_val": b.mean(), "mean_test": c.mean(),
             "smd_val": _smd(a, b), "smd_test": _smd(a, c), "ks_val": ks_2samp(a, b).statistic,
             "ks_val_p": ks_2samp(a, b).pvalue, "ks_test": ks_2samp(a, c).statistic, "ks_test_p": ks_2samp(a, c).pvalue}
 
 
 def _adv_oof(both, y, groups, make_clf):
+    """Out-of-fold adversarial probabilities by question-grouped 5-fold CV, features fitted per fold."""
     oof = np.zeros(len(both))
     for a, b in GroupKFold(5).split(both, y, groups):
         fe = P1Features("F3").fit(both.iloc[a])                 # fold-safe: features fitted on the fold's rows
@@ -232,7 +253,8 @@ def main():
     tabs = {"inventory": inventory(tr, va_x, te_x), "distributions": distributions(tr),
             "target": target_side(tr), "headroom": headroom(tr), "univariate": univariate(tr),
             "redundancy": redundancy(tr), "shift": shift_table(tr, va_x, te_x),
-            "p_bins_by_split": p_bins_by_split(tr, va_x, te_x), "categorical": categorical(tr, va_x, te_x)}
+            "p_bins_by_split": p_bins_by_split(tr, va_x, te_x), "categorical": categorical(tr, va_x, te_x),
+            "model_by_p": delta_by_model_p(tr)}
     tabs["adversarial"] = pd.DataFrame([adversarial_auc(tr, va_x, "validation"), adversarial_auc(tr, te_x, "test")])
     tabs["binned"] = pd.concat([binned_delta(tr, "direct_uncertainty", [0, .2, .4, .6, .8, 1]),
                                 binned_delta(tr, "direct_completion_tokens", list(tr["direct_completion_tokens"].quantile(np.linspace(0, 1, 6)))),
@@ -247,5 +269,5 @@ def main():
 
 
 if __name__ == "__main__":
-    warnings.simplefilter("ignore")
+    hide_api_notices()  # FutureWarning / DeprecationWarning only
     main()

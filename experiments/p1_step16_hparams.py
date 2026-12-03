@@ -81,6 +81,7 @@ def at_edge(row) -> bool:
 
 
 def _lopo_frames(train):
+    """The eight LOPO training frames (labelled by the held-out partition) plus all train."""
     parts = sorted(train["date_partition"].unique())
     return [(p, train[train["date_partition"] != p]) for p in parts] + [("all train", train)]
 
