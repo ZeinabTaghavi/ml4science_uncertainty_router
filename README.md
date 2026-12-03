@@ -75,3 +75,61 @@ primary block-matched budget. The matched-cost reference is the top-20% uncertai
 (same per-block route counts), and the uncertainty-gate curve at equal realised agent cost
 for other budgets; temporal grouped cross-validation; the ablations listed in
 the proposal; leave-one-model-out transfer; cost-aware policies with Brier-vs-cost curves.
+
+## P1: plug-in expected gain router (branch `zeinab-test`)
+
+P1 scores each row by the expected Brier gain of routing,
+`E[(p_direct - Y)^2 | x] - E[(p_routed - Y)^2 | x]`, built from small models fitted on train
+(y* = P(Y = 1 | x) and the routed forecast given x and Y), and compares it with direct-target learners and the
+uncertainty gate. The primary analysis uses no market columns, never `is_augmented`, and the data-card encoding.
+All selection and tuning is on train (grouped CV, leave-one-date-partition-out, forward chaining, repeated CV);
+validation was used once, for the pre-registered method (`results/p1_final/`).
+
+### Files
+
+| File | Content |
+|---|---|
+| `methods/_p1_features.py` | Column inventory (`FEATURE_SPEC`: type, role, special codes, encoding) and the fold-safe feature builder `P1Features` (feature sets F0-F4) |
+| `methods/_p1_parts.py` | P1 components: y* models, routed-forecast models, plug-in and exact expected gain |
+| `methods/_p1_fe_parts.py` | P1 components on a feature set, regularisation by inner grouped CV inside `fit()` |
+| `methods/p1_tuned_blend.py` | `P1TunedBlend`: P1 blended with the gate, weight chosen by nested CV inside `fit()` (pre-registered method: `base="exact", inner="lopo"`) |
+| `methods/p1_exact.py`, `p1_ystar.py`, `p1_hetero.py` | P1-exact and its component variants (Steps 2-4) |
+| `methods/p1_fe_exact.py`, `p1_fe_direct.py` | P1-exact and direct-target learners (logistic, ridge, gradient boosting) on engineered feature sets |
+| `methods/p1_dt_*.py`, `_p1_direct.py`, `p1_text.py` | Earlier direct-target baselines (Step 6) and the secondary text model (Step 9) |
+| `experiments/p1_common.py` | Evaluation driver: all four CV schemes, fold spread, Holm correction, cost, logging |
+| `experiments/p1_stats.py` | Clustered bootstrap, Spearman, Holm, per-fold spread (no I/O) |
+| `experiments/p1_plots.py` | All new figures (plotting only) |
+| `experiments/p1_eda.py` | Data exploration: inventory, distributions, target, univariate signal, redundancy, covariate shift |
+| `experiments/p1_step01_*.py` ... `p1_step17_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` |
+| `experiments/p1_figures.py`, `p1_report_numbers.py` | Report figures and numbers from the step outputs |
+| `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
+| `experiments/p1_reproduce.py` | Runs everything above in order |
+| `tests/test_p1.py`, `test_p1_parts.py`, `test_p1_features.py` | Leakage, banned-column, fold-safety and helper tests |
+| `results/submission_p1.csv` | Test predictions of the pre-registered method (fit on train only) |
+| `results/p1_final/*.csv` | Saved numbers of the single validation look |
+
+### How to run
+
+```bash
+python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+python -m pytest -q tests/                # about 25 s
+python experiments/p1_eda.py              # data exploration only, about 40 s
+python experiments/p1_reproduce.py        # every P1 table and figure, see below
+```
+
+`p1_reproduce.py` regenerates all P1 tables and figures into `outputs/p1/` (git-ignored), reruns every selection
+step that produced the final configuration, and checks that a fresh train-only fit reproduces
+`results/submission_p1.csv` (it never overwrites it). It runs on CPU only (several steps use parallel worker
+processes; `OMP_NUM_THREADS=1` is set per process). The seed is 433 everywhere (harness folds, bootstrap,
+gradient boosting, SVD). Rerunning appends a log row to `results/experiments.csv` only when a method's code or
+parameters changed (identical rows are skipped). Runtime: see the table below.
+
+| Command | Main outputs | Runtime (64-core server) |
+|---|---|---|
+| `python experiments/p1_eda.py` | `outputs/p1/eda/*.csv`, `outputs/p1/figures/eda_*.png` | ~40 s |
+| `python experiments/p1_step13_feature_sets.py` | `outputs/p1/step13/feature_sets.csv` | ~3.5 min |
+| `python experiments/p1_step14_main_table.py` | `outputs/p1/step14/main_table.csv` | ~3 min |
+| `python experiments/p1_step15_group_ablation.py` | `outputs/p1/step15/group_ablation.csv`, `figures/ablation_groups.png` | ~3.5 min |
+| `python experiments/p1_step16_hparams.py` | `outputs/p1/step16/{hyperparameters,chosen_per_fold,convergence}.csv` | ~15 min (single process, 126 fits) |
+| `python experiments/p1_step17_fit_gap.py` | `outputs/p1/step17/{fit_gap,train_vs_validation}.csv` | ~10 s (needs Step 14 outputs) |
+| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12 and the submission check | ~21 min (measured end to end, 2026-12-03) |

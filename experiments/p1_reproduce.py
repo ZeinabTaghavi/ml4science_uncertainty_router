@@ -18,7 +18,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 STEPS = ["p1_step01_baseline.py", "p1_step02_ystar.py", "p1_step03_exact.py", "p1_step04_variance.py",
          "p1_step05_tuned_blend.py", "p1_step06_direct_baselines.py", "p1_step07_budget.py",
-         "p1_step08_ablations.py", "p1_step09_text.py", "p1_step12_datacard_baselines.py", "p1_figures.py", "p1_report_numbers.py"]
+         "p1_step08_ablations.py", "p1_step09_text.py", "p1_step12_datacard_baselines.py",
+         "p1_eda.py", "p1_step13_feature_sets.py", "p1_step14_main_table.py", "p1_step15_group_ablation.py",
+         "p1_step16_hparams.py", "p1_step17_fit_gap.py", "p1_figures.py", "p1_report_numbers.py"]
 
 if __name__ == "__main__":
     for s in STEPS:
