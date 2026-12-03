@@ -17,7 +17,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
-from experiments.p1_common import OUT, ROOT, load_train, visible  # noqa: E402
+from experiments.p1_common import log_diagnostic, OUT, ROOT, load_train, visible  # noqa: E402
 from experiments.p1_step14_main_table import candidates  # noqa: E402
 
 STEP = "step17"
@@ -51,6 +51,9 @@ def fit_gap(train) -> pd.DataFrame:
              "CV vs gate": o["cv"]["vs_uncertainty_gate"][0], "LOPO vs gate": o["lopo"]["vs_uncertainty_gate"][0],
              "forward vs gate": o["fwd"]["vs_uncertainty_gate"][0]}
         r["in-sample minus CV Brier (negative = optimistic fit)"] = r["in-sample Brier"] - r["CV Brier (out of fold)"]
+        log_diagnostic(name, "step17", "in-sample", r["in-sample Brier"],
+                       notes="R2 step 6 fit gap: fit on all train, route train (optimistic by design)",
+                       in_sample_vs_gate=r["in-sample vs gate"], gap_vs_cv=r["in-sample minus CV Brier (negative = optimistic fit)"])
         rows.append(r)
     return pd.DataFrame(rows)
 

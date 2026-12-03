@@ -1,7 +1,7 @@
 """Shifted asymmetric uncertainty gate (round 2): the gate's tent with a learned centre and slope ratio.
 
 The uncertainty gate ranks rows by 1 - |2 p - 1|, a symmetric tent with its peak at p_direct = 0.5. The data
-show an asymmetric picture (routing helps for p_direct in 0.3-0.55 and tends to hurt above 0.7; Figure 1 of the
+show an asymmetric picture (routing helps for p_direct in 0.3-0.55 and tends to hurt above 0.7; Figure 4 of the
 report), so this router ranks by an asymmetric tent
 
     score(p) = -(c - p) / c          for p <= c
@@ -71,23 +71,31 @@ class P1ShiftedGate(RouterMethod):
         ties = [k for k, v in crit.items() if v <= best + 1e-12]
         return min(ties, key=lambda k: (abs(k[0] - 0.5), abs(np.log(k[1]))))
 
-    def fit(self, frame):
+    def fit(self, frame, row_weight=None):
         """Choose (c, r) on ``frame``; with ``bags`` > 0, once per Bayesian bootstrap of the questions.
 
+        Args:
+            frame: training frame.
+            row_weight: optional non-negative weight per row (e.g. recency weights); the criterion is the
+                weighted mean routed Brier. None = equal weights (the default behaviour).
         Returns:
             self, with ``pairs_`` (the chosen (c, r) per bag, or one pair), ``c_``/``r_`` (first pair)
             and ``inner_brier_`` (unweighted training Brier per pair).
         """
         rows = self._row_brier(frame)
         keys, L = list(rows), np.vstack(list(rows.values()))
+        w = np.ones(len(frame)) if row_weight is None else np.asarray(row_weight, float)
         self.inner_brier_ = dict(zip(keys, L.mean(axis=1)))
         if not self.bags:
-            self.pairs_ = [self._best(self.inner_brier_)]
+            crit = self.inner_brier_ if row_weight is None else dict(zip(keys, L @ (w / w.sum())))
+            self.pairs_ = [self._best(crit)]
         else:
             q = pd.factorize(frame["split_group_id"])[0]
             rng = np.random.default_rng(self.seed)
-            self.pairs_ = [self._best(dict(zip(keys, L @ rng.dirichlet(np.ones(q.max() + 1))[q])))
-                           for _ in range(self.bags)]
+            self.pairs_ = []
+            for _ in range(self.bags):
+                b = rng.dirichlet(np.ones(q.max() + 1))[q] * w
+                self.pairs_.append(self._best(dict(zip(keys, L @ (b / b.sum())))))
         self.c_, self.r_ = self.pairs_[0]
         return self
 

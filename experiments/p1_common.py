@@ -207,3 +207,29 @@ def table(outs: list[dict]) -> pd.DataFrame:
     adj = holm(np.r_[t["p LOPO"].to_numpy(), t["p FWD"].to_numpy()])
     t["p_holm LOPO"], t["p_holm FWD"] = adj[:len(t)], adj[len(t):]
     return t
+
+
+def log_diagnostic(name: str, step: str, kind: str, brier: float = float("nan"), vs_gate=None,
+                   notes: str = "", **extra) -> None:
+    """Append one diagnostic row (not a CV / LOPO / forward evaluation) to results/experiments.csv (owner zeinab).
+
+    Used for experiments that do not go through ``evaluate_all``: hyperparameter fits (step 16), in-sample fits
+    (step 17) and learning-curve runs (step 23). The kind of run is stored in ``fold_seed`` so these rows can
+    never be mistaken for out-of-fold results.
+
+    Args:
+        name: method tag.
+        step: step tag written at the start of ``notes``.
+        kind: run kind stored as ``fold_seed`` (e.g. ``"in-sample"``, ``"hparams"``, ``"lopo-sub0.5-s3"``).
+        brier: mean Brier of the run (NaN if the run has none).
+        vs_gate: optional (estimate, lo, hi) of method minus gate.
+        notes: free text appended to the step tag.
+        **extra: further values, stored as JSON in the ``extra`` column.
+    """
+    summary = {"fold_seed": kind, "brier": brier, **extra}
+    if vs_gate is not None:
+        est, lo, hi = vs_gate
+        summary.update(vs_uncertainty_gate=est, vs_uncertainty_gate_lo=lo, vs_uncertainty_gate_hi=hi)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        H.log_result(name, OWNER, summary, notes=f"{step} [{kind}]; {notes}".rstrip("; "))

@@ -17,7 +17,7 @@ import pandas as pd
 from sklearn.exceptions import ConvergenceWarning
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from experiments.p1_common import OUT, load_train, visible  # noqa: E402
+from experiments.p1_common import log_diagnostic, OUT, load_train, visible  # noqa: E402
 from experiments.p1_step14_main_table import candidates as main_candidates  # noqa: E402
 from methods._p1_fe_parts import ALPHA_GRID, C_GRID  # noqa: E402
 from methods.p1_fe_direct import GBM_GRID, FEDirect  # noqa: E402
@@ -111,6 +111,13 @@ def main():
     conv = [r for k, f in {**main_candidates(), **INNER_METHODS}.items() for r in fit_and_record(k, f, train)]
     c = pd.DataFrame(conv).groupby("method").agg(fits=("fit on", "size"), convergence_warnings=("convergence_warnings", "sum"))
     c.to_csv(OUT / STEP / "convergence.csv")
+    for name, g in pf.groupby("method"):
+        log_diagnostic(name, "step16", "hparams", notes="R1 step 5: values chosen inside fit() per LOPO fold and on all train",
+                       fits=len(g), at_grid_edge=int(g["at grid edge"].sum()),
+                       chosen_all_train=g[g["fit on"] == "all train"].drop(columns=["method", "fit on"]).iloc[0].to_dict())
+    for name, r in c.iterrows():
+        log_diagnostic(name, "step16", "convergence", notes="R1 step 5: ConvergenceWarnings over all fits",
+                       fits=int(r["fits"]), convergence_warnings=int(r["convergence_warnings"]))
     pd.set_option("display.width", 250)
     print(pf.to_string()); print(c.to_string())
 

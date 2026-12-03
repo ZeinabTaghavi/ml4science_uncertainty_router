@@ -12,7 +12,8 @@ import pandas as pd
 from experiments.p1_plots import FIG, MODELS, _save, plt
 
 STYLE = {"uncertainty gate": ("#555555", "s"), "pre-registered blend": ("#d95f02", "o"),
-         "fe_logit_F0": ("#1b9e77", "^"), "shifted gate (bagged)": ("#7570b3", "D"), "random": ("#bbbbbb", "v")}
+         "fe_logit_F0": ("#1b9e77", "^"), "shifted gate (bagged)": ("#7570b3", "D"), "random": ("#bbbbbb", "v"),
+         "fe_gbm_F1": ("#e7298a", "P")}
 
 
 def _budget_panel(ax, g, col, band_only=None):
@@ -96,10 +97,12 @@ def fig_frontier(bins: pd.DataFrame, share: pd.DataFrame) -> None:
     a.set_xticks(x, bins["bin"], rotation=45, fontsize=7)
     for xi, top, n in zip(x, bins["hi"], bins["n"]):
         a.annotate(f"n={n}", (xi, top), textcoords="offset points", xytext=(0, 3), ha="center", fontsize=6.5)
+    a.set_ylim(min(bins["lo"].min(), 0) - 0.02, bins["hi"].max() + 0.05)  # room for the n labels
     for k, (m, g) in enumerate(share.groupby("method", sort=False)):
         c, _ = STYLE[m]
         b.bar(x + (k - .5) * 0.38, 100 * g["share"].to_numpy(), width=.38, color=c, label=m)
-    b.set_ylabel("rows routed (%)"); b.legend(frameon=False, loc="upper left")
+    b.set_ylabel("rows routed (%)"); b.set_ylim(0, 135)
+    b.legend(frameon=False, loc="upper center", ncol=2, fontsize=7)  # above the 100% bars
     b.set_xticks(x, bins["bin"], rotation=45, fontsize=7)
     a.set_xlabel("p_direct bin"); b.set_xlabel("p_direct bin")
     _save(fig, "delta_frontier.png")
@@ -142,5 +145,5 @@ def fig_learning_curve(lc: pd.DataFrame) -> None:
     ax.axhline(0, color="k", lw=.8)
     ax.set_xlabel("share of training questions kept in each LOPO training fold (%)")
     ax.set_ylabel("method minus gate\n(LOPO mean Brier)")
-    ax.legend(frameon=False, ncol=3, loc="upper right")
+    ax.legend(frameon=False, ncol=5, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=7)  # above the axes
     _save(fig, "learning_curve.png")
