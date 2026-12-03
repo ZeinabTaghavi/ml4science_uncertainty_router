@@ -100,16 +100,19 @@ def logit_p(f: pd.DataFrame) -> np.ndarray:
 
 
 def _onehot(values, levels) -> pd.DataFrame:
+    """One-hot columns of ``values`` for the given ``levels`` (unseen values -> all zeros)."""
     v = np.asarray(values).astype(str)
     return pd.DataFrame({lv: (v == lv).astype(float) for lv in levels})
 
 
 def _core(f, st):
+    """Core group: logit p_direct (clipped), direct_uncertainty and model one-hot."""
     d = pd.DataFrame({"logit_p": logit_p(f), "u": f["direct_uncertainty"].to_numpy(float)})
     return pd.concat([d, _onehot(f["model"], st["models"]).add_prefix("model=")], axis=1)
 
 
 def _special(f, st):
+    """Special-code indicators: unparsed sentinel, semantics override, p in {0, 1}, genuine 0.5, empty text."""
     p = f["p_direct"].to_numpy(float)
     parsed = f["parsable_direct"].to_numpy(float) == 1
     return pd.DataFrame({
@@ -122,6 +125,7 @@ def _special(f, st):
 
 
 def _log_cost_within_model(f, st):
+    """Log direct agent cost standardised by the training-fold mean and sd of its model."""
     lc = np.log(f["direct_agent_cost"].to_numpy(float))
     mu = f["model"].astype(str).map(st["cost_mu"]).fillna(st["cost_mu_all"]).to_numpy(float)
     sd = f["model"].astype(str).map(st["cost_sd"]).fillna(st["cost_sd_all"]).to_numpy(float)
@@ -129,6 +133,7 @@ def _log_cost_within_model(f, st):
 
 
 def _meta(f, st):
+    """Response metadata: within-model cost, log tokens and words, tool and call indicators, filter cost."""
     reasoning = f["model"].astype(str).isin(REASONING_MODELS).to_numpy()
     return pd.DataFrame({
         "cost_within_model": _log_cost_within_model(f, st),
@@ -144,6 +149,7 @@ def _meta(f, st):
 
 
 def _inter(f, st):
+    """Interactions: per-model logit slopes and uncertainty x tools / response length."""
     z, u = logit_p(f), f["direct_uncertainty"].to_numpy(float)
     d = _onehot(f["model"], st["models"]).mul(z, axis=0).add_prefix("logit_p_x_")
     d["u_x_tools_lt2"] = u * (f["direct_tool_calls"].to_numpy(float) < 2)
@@ -153,12 +159,14 @@ def _inter(f, st):
 
 
 def _question(f, st):
+    """Question group: source one-hot and log question length."""
     d = _onehot(f["source"], st["sources"]).add_prefix("source=")
     d["log_qwords"] = np.log1p(f["question_word_count"].to_numpy(float))
     return d
 
 
 def _text_strings(f) -> np.ndarray:
+    """Question and direct-response text joined into one string per row (for TF-IDF)."""
     return (f["question"].fillna("").astype(str) + " " + f["direct_response_text"].fillna("").astype(str)).to_numpy()
 
 
@@ -185,6 +193,7 @@ class P1Features:
         self.standardize, self.text_dims = standardize, text_dims
 
     def _fit_stats(self, f):
+        """Fit the training-fold statistics (levels, centring, scaling) on ``f``."""
         lc = pd.Series(np.log(f["direct_agent_cost"].to_numpy(float)), index=f.index)
         by = lc.groupby(f["model"].astype(str))
         sd = by.std(ddof=0).replace(0, np.nan)
@@ -195,6 +204,7 @@ class P1Features:
                 "lw_mu": float(np.log1p(f["direct_response_word_count"].to_numpy(float)).mean())}
 
     def _raw(self, f):
+        """Unscaled feature matrix of the selected groups."""
         parts = [BUILDERS[g](f.reset_index(drop=True), self.st_) for g in self.groups if g != "text"]
         if "text" in self.groups:
             svd = self.svd_.transform(self.tfidf_.transform(_text_strings(f)))
@@ -202,6 +212,7 @@ class P1Features:
         return pd.concat(parts, axis=1)
 
     def _fit_text(self, f):
+        """Fit the TF-IDF vocabulary and the SVD projection on the training-fold text."""
         self.tfidf_ = TfidfVectorizer(ngram_range=(1, 2), min_df=3, max_features=3000, sublinear_tf=True,
                                       stop_words="english").fit(_text_strings(f))
         k = min(self.text_dims, len(self.tfidf_.vocabulary_) - 1)
@@ -229,6 +240,7 @@ class P1Features:
         return self
 
     def _groups_of_columns(self, frame):
+        """Map each output column to its feature group."""
         out = {}
         for g in self.groups:
             cols = (self._raw_group(frame.head(5), g)).columns
@@ -236,6 +248,7 @@ class P1Features:
         return out
 
     def _raw_group(self, f, g):
+        """Unscaled columns of one feature group ``g``."""
         if g == "text":
             return pd.DataFrame(columns=[f"text_svd{i}" for i in range(self.svd_.n_components)])
         return BUILDERS[g](f.reset_index(drop=True), self.st_)

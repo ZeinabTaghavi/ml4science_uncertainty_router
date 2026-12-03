@@ -1,4 +1,6 @@
-"""Shared no-market design for the direct-target baselines of Step 6 (not a method itself)."""
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+Shared no-market design for the direct-target baselines of Step 6 (not a method itself)."""
 import numpy as np
 from sklearn.preprocessing import SplineTransformer
 

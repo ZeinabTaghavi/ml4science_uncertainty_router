@@ -1,4 +1,6 @@
-"""Direct-target baseline (Step 6): ridge regression of Delta on the no-market design of methods._p1_direct."""
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+Direct-target baseline (Step 6): ridge regression of Delta on the no-market design of methods._p1_direct."""
 from sklearn.linear_model import Ridge
 
 from methods._p1_direct import DirectDesign

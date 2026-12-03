@@ -82,6 +82,7 @@ class FERoutedGivenY:
         self.features, self.y_inter, self.alpha_grid = features, tuple(y_inter), tuple(alpha_grid)
 
     def _design(self, frame, y):
+        """Design matrix: features plus Y and the Y x feature interactions in ``y_inter``."""
         X = self.fe_.transform(frame)
         y = np.asarray(y, float)
         inter = X[list(self.y_inter)].to_numpy() * y[:, None] if self.y_inter else np.zeros((len(X), 0))

@@ -1,4 +1,6 @@
-"""SECONDARY (text) extension, Step 9: TF-IDF of the question and the direct response text.
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+SECONDARY (text) extension, Step 9: TF-IDF of the question and the direct response text.
 
 Two uses, both with strong L2 and every statistic (vocabulary, idf, scaling) fitted in fit():
 * ``target="help"``: logistic regression of 1[Delta > 0] on [no-market design of Step 6, text];

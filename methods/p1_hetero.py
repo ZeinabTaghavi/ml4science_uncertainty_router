@@ -1,4 +1,6 @@
-"""Plug-in P1 with a heteroscedastic sigma2 (Step 4): Var(p_routed | x) from a ridge on squared residuals
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+Plug-in P1 with a heteroscedastic sigma2 (Step 4): Var(p_routed | x) from a ridge on squared residuals
 (spline of p_direct, model dummies, model x p_direct) instead of one number per model."""
 from methods._p1_parts import P1Modular
 

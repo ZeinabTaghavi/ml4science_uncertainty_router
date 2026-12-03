@@ -1,4 +1,6 @@
-"""Building blocks for the P1 (plug-in expected gain) variants. Not a method itself (underscore file).
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py and by the pre-registered method; superseded for new work by the round-2 modules (see README).
+
+Building blocks for the P1 (plug-in expected gain) variants. Not a method itself (underscore file).
 
 Every component has ``fit(frame)`` (training frame, may use outcomes) and ``predict(frame)`` (outcome-free
 frame, row-wise, no statistics from the scored rows). The components only read no-market pre-routing columns

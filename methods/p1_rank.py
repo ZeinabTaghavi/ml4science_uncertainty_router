@@ -52,6 +52,7 @@ def pair_data(X, d, i, j):
 
 
 def _pair_loss(model, Z, y, w):
+    """Weighted pairwise log loss of a fitted pair model on pairs (Z, y, w)."""
     p = np.clip(model.predict_proba(Z)[:, 1], 1e-12, 1 - 1e-12)
     return float(-np.sum(w * (y * np.log(p) + (1 - y) * np.log(1 - p))) / np.sum(w))
 
@@ -70,10 +71,12 @@ class P1PairwiseRank(RouterMethod):
         self.features, self.C_grid = features, tuple(C_grid)
 
     def _fit_pairs(self, X, d, frame, rows, C):
+        """Fit the no-intercept logistic pair model on the block pairs among ``rows`` (None = all)."""
         Z, y, w = pair_data(X, d, *block_pairs(frame, rows))
         return LogisticRegression(C=C, fit_intercept=False, max_iter=5000).fit(Z, y, sample_weight=w)
 
     def _select_C(self, X, d, frame) -> dict:
+        """Inner grouped-CV pairwise log loss for every C in the grid (C -> loss)."""
         loss = {}
         for C in self.C_grid:
             fold_losses = []

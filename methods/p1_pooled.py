@@ -40,11 +40,13 @@ class P1Pooled(RouterMethod):
         self.taus, self.C_grid = tuple(taus), tuple(C_grid)
 
     def _core(self, frame) -> np.ndarray:
+        """Shared covariates: logit p_direct (clipped), direct_uncertainty and its square."""
         p = np.clip(frame["p_direct"].to_numpy(float), 0.01, 0.99)
         u = frame["direct_uncertainty"].to_numpy(float)
         return np.column_stack([np.log(p / (1 - p)), u, u ** 2])
 
     def _design(self, frame, tau) -> np.ndarray:
+        """Design: standardised core, LLM one-hot, and tau x (LLM one-hot x core) deviations."""
         x = (self._core(frame) - self.mu_) / self.sd_
         d = (frame["model"].astype(str).to_numpy()[:, None] == np.array(self.models_)[None, :]).astype(float)
         inter = (d[:, :, None] * x[:, None, :]).reshape(len(frame), -1)

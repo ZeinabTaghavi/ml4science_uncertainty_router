@@ -204,7 +204,7 @@ def adversarial_auc(tr, other, label) -> dict:
 
 def p_bins_by_split(tr, va, te) -> pd.DataFrame:
     """Share of rows per p_direct bin in each split (the routing-relevant region is 0.3-0.7)."""
-    edges = [0, .05, .15, .3, .45, .55, .7, .85, .95, 1.0001]
+    edges = [0, .1, .2, .3, .45, .55, .7, .8, .9, 1.0001]  # same bins as Figure 4 (p1_step22_figures.P_BINS)
     out = {}
     for n, f in (("train", tr), ("validation", va), ("test", te)):
         out[n] = pd.cut(f["p_direct"], edges, right=False).value_counts(normalize=True).sort_index()

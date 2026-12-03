@@ -1,4 +1,6 @@
-"""P1 with a re-calibrated y* (Step 2): the y* model is exchangeable, the rest is the Step 0 plug-in.
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+P1 with a re-calibrated y* (Step 2): the y* model is exchangeable, the rest is the Step 0 plug-in.
 
 kind: platt | platt_pm | spline | spline_pm | isotonic (see ``methods._p1_parts.YStar``).
 """

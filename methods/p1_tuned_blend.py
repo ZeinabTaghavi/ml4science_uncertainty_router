@@ -1,4 +1,6 @@
-"""P1 blended with the uncertainty gate, with the blend weight chosen by nested time-aware CV inside fit() (Step 5).
+"""Round 0, frozen: this is the pre-registered method evaluated once on validation; kept unchanged.
+
+P1 blended with the uncertainty gate, with the blend weight chosen by nested time-aware CV inside fit() (Step 5).
 
 score = (1 - w) * z(P1 gain) + w * z(direct_uncertainty)
 z() = standardisation with training statistics. w = 0 is pure P1, w = 1 is exactly the uncertainty gate.

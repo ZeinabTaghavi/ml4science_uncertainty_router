@@ -22,6 +22,7 @@ GBM_GRID = tuple((d, it) for d in (1, 2, 3) for it in (10, 25, 50, 100, 200, 400
 
 
 def _gbm(depth, iters):
+    """Gradient-boosting classifier with the fixed settings and the given depth and iterations."""
     return HistGradientBoostingClassifier(max_depth=depth, max_iter=iters, learning_rate=0.05, l2_regularization=1.0,
                                           min_samples_leaf=20, random_state=SEED)
 

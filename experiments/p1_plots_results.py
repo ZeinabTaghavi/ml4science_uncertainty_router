@@ -14,6 +14,10 @@ from experiments.p1_plots import FIG, MODELS, _save, plt
 STYLE = {"uncertainty gate": ("#555555", "s"), "pre-registered blend": ("#d95f02", "o"),
          "fe_logit_F0": ("#1b9e77", "^"), "shifted gate (bagged)": ("#7570b3", "D"), "random": ("#bbbbbb", "v"),
          "fe_gbm_F1": ("#e7298a", "P")}
+# Readable legend labels for the method keys used in the CSVs.
+LABEL = {"fe_logit_F0": "logistic model on F0", "fe_gbm_F1": "gradient boosting on F1",
+         "shifted gate (bagged)": "shifted gate (bagged)", "pre-registered blend": "pre-registered blend",
+         "uncertainty gate": "uncertainty gate", "random": "random (same budget)"}
 
 
 def _budget_panel(ax, g, col, band_only=None):
@@ -26,9 +30,9 @@ def _budget_panel(ax, g, col, band_only=None):
         if band_only is None:
             x = x + (k - (len(labels) - 1) / 2) * 0.9
             ax.errorbar(x, h[col], yerr=[h[col] - h[col + "_lo"], h[col + "_hi"] - h[col]], fmt=mk + "-", ms=3.5,
-                        color=c, capsize=1.5, lw=1, label=label)
+                        color=c, capsize=1.5, lw=1, label=LABEL.get(label, label))
         else:
-            ax.plot(x, h[col], marker=mk, ms=3.5, color=c, label=label)
+            ax.plot(x, h[col], marker=mk, ms=3.5, color=c, label=LABEL.get(label, label))
             if label in band_only:
                 ax.fill_between(x, h[col + "_lo"], h[col + "_hi"], color=c, alpha=.18)
     ax.axhline(0, color="k", lw=.8)
@@ -71,7 +75,7 @@ def fig_per_model(t: pd.DataFrame) -> None:
         y = np.arange(len(g)) + (k - (len(methods) - 1) / 2) * 0.22
         c, mk = STYLE[m]
         ax.errorbar(g["est"], y, xerr=[g["est"] - g["lo"], g["hi"] - g["est"]], fmt=mk, ms=4, color=c, capsize=2,
-                    lw=1, label=m)
+                    lw=1, label=LABEL.get(m, m))
     n = t.drop_duplicates("model").set_index("model")["n"].reindex(MODELS + ["all"])
     ax.set_yticks(range(len(n)), [f"{m} (n={int(v)})" for m, v in n.items()])
     ax.invert_yaxis(); ax.axvline(0, color="k", lw=.8)
@@ -100,7 +104,7 @@ def fig_frontier(bins: pd.DataFrame, share: pd.DataFrame) -> None:
     a.set_ylim(min(bins["lo"].min(), 0) - 0.02, bins["hi"].max() + 0.05)  # room for the n labels
     for k, (m, g) in enumerate(share.groupby("method", sort=False)):
         c, _ = STYLE[m]
-        b.bar(x + (k - .5) * 0.38, 100 * g["share"].to_numpy(), width=.38, color=c, label=m)
+        b.bar(x + (k - .5) * 0.38, 100 * g["share"].to_numpy(), width=.38, color=c, label=LABEL.get(m, m))
     b.set_ylabel("rows routed (%)"); b.set_ylim(0, 135)
     b.legend(frameon=False, loc="upper center", ncol=2, fontsize=7)  # above the 100% bars
     b.set_xticks(x, bins["bin"], rotation=45, fontsize=7)
@@ -131,19 +135,27 @@ def fig_train_vs_validation(tv: pd.DataFrame) -> None:
 
 
 def fig_learning_curve(lc: pd.DataFrame) -> None:
-    """Method minus gate (LOPO) against the share of training questions kept, mean and range over 5 subsamples.
+    """Method minus gate (LOPO) against the share of training questions kept.
+
+    Shares below 100%: mean and range (band) over 5 subsamples. 100%: the single run with its 95%
+    question-clustered bootstrap CI (error bar), so the band does not suggest certainty where there is one run.
 
     Args:
-        lc: outputs/p1/step23/learning_curve.csv (method, share, seed, vs_gate).
+        lc: outputs/p1/step23/learning_curve.csv (method, share, seed, vs_gate, lo, hi).
     """
     fig, ax = plt.subplots(figsize=(7.0, 2.8))
-    for m, g in lc.groupby("method", sort=False):
+    for k, (m, g) in enumerate(lc.groupby("method", sort=False)):
         s = g.groupby("share")["vs_gate"].agg(["mean", "min", "max"])
         c, mk = STYLE[m]
-        ax.plot(100 * s.index, s["mean"], marker=mk, color=c, label=m, ms=4)
-        ax.fill_between(100 * s.index, s["min"], s["max"], color=c, alpha=.15)
+        ax.plot(100 * s.index, s["mean"], marker=mk, color=c, label=LABEL.get(m, m), ms=4)
+        sub = s[s.index < 1]
+        ax.fill_between(100 * sub.index, sub["min"], sub["max"], color=c, alpha=.15)
+        full = g[g["share"] >= 1].iloc[0]
+        x = 100 + (k - 1.5) * 1.2  # dodge the error bars
+        ax.errorbar([x], [full["vs_gate"]], yerr=[[full["vs_gate"] - full["lo"]], [full["hi"] - full["vs_gate"]]],
+                    color=c, capsize=2, lw=1)
     ax.axhline(0, color="k", lw=.8)
-    ax.set_xlabel("share of training questions kept in each LOPO training fold (%)")
+    ax.set_xlabel("share of training questions kept in each LOPO training fold (%); at 100%: one run, 95% CI")
     ax.set_ylabel("method minus gate\n(LOPO mean Brier)")
     ax.legend(frameon=False, ncol=5, loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=7)  # above the axes
     _save(fig, "learning_curve.png")

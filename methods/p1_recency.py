@@ -89,6 +89,7 @@ class P1Recency(RouterMethod):
         self.fraction, self.bags, self.seed = fraction, bags, seed
 
     def _fit_base(self, frame, half_life):
+        """Fit the base router on ``frame`` with recency weights of half-life ``half_life``."""
         w = recency_weights(frame, half_life)
         if self.base == "shifted":
             return P1ShiftedGate(bags=self.bags, seed=self.seed).fit(frame, row_weight=w)

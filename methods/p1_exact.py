@@ -1,4 +1,6 @@
-"""P1-exact (Step 3): expected Brier gain with the routed forecast modelled conditional on the outcome.
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+P1-exact (Step 3): expected Brier gain with the routed forecast modelled conditional on the outcome.
 
 See ``methods._p1_parts.P1Exact``. Defaults: spline y* (C=0.1), routed model ``shift`` (p_routed = a(x) + kappa Y).
 ``rest_weight`` = 0 keeps only the resolution term (2 kappa - kappa^2) y*(1-y*), i.e. a calibrated gate.

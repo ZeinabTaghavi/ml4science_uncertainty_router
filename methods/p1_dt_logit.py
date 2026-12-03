@@ -1,4 +1,6 @@
-"""Direct-target baseline (Step 6): L2 logistic regression of 1[Delta > 0] on the no-market design."""
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+Direct-target baseline (Step 6): L2 logistic regression of 1[Delta > 0] on the no-market design."""
 from sklearn.linear_model import LogisticRegression
 
 from methods._p1_direct import DirectDesign

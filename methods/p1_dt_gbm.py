@@ -1,4 +1,6 @@
-"""Direct-target baseline (Step 6): shallow gradient boosting on Delta (or on 1[Delta > 0]), no-market features."""
+"""Round 0, frozen for reproduction: used by Steps 1-12 of experiments/p1_reproduce.py; superseded for new work by the round-2 modules (see README).
+
+Direct-target baseline (Step 6): shallow gradient boosting on Delta (or on 1[Delta > 0]), no-market features."""
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 
 from methods._p1_direct import DirectDesign
