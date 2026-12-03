@@ -135,4 +135,10 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step15_group_ablation.py` | `outputs/p1/step15/group_ablation.csv`, `figures/ablation_groups.png` | ~3.5 min |
 | `python experiments/p1_step16_hparams.py` | `outputs/p1/step16/{hyperparameters,chosen_per_fold,convergence}.csv` | ~15 min (single process, 126 fits) |
 | `python experiments/p1_step17_fit_gap.py` | `outputs/p1/step17/{fit_gap,train_vs_validation}.csv` | ~10 s (needs Step 14 outputs) |
-| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12 and the submission check | ~21 min (measured end to end, 2026-12-03) |
+| `python experiments/p1_step18_covariance.py` | `outputs/p1/step18/covariance.csv` | ~2 min |
+| `python experiments/p1_step19_rank.py` | `outputs/p1/step19/rank.csv` | ~2 min |
+| `python experiments/p1_step20_nested.py` | `outputs/p1/step20/{nested,chosen_per_fold}.csv` | ~7 min (5 processes) + ~2 min per-fold choices |
+| `python experiments/p1_step21_shifted_gate.py` | `outputs/p1/step21/{shifted_gate,chosen}.csv` | ~1 min |
+| `python experiments/p1_step23_learning_curve.py` | `outputs/p1/step23/learning_curve.csv` | ~2 min |
+| `python experiments/p1_step22_figures.py` | `outputs/p1/step22/*.csv`, `outputs/p1/figures/*.png` (needs Steps 14, 17, 23) | ~2 min |
+| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~39 min (measured end to end, 2026-12-03) |
