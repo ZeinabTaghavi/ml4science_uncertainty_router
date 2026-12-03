@@ -144,3 +144,31 @@ def eda_figures(tr, va, te, tabs):
     fig_univariate(tabs["univariate"])
     fig_redundancy(tabs["redundancy"])
     fig_shift(tabs["shift"], tabs["p_bins_by_split"], tabs["adversarial"])
+
+
+def _ci_cols(t, col):
+    v = t[col].str.extract(r"([+-][\d.]+) \[([+-][\d.]+), ([+-][\d.]+)\]").astype(float)
+    return v[0].to_numpy(), v[1].to_numpy(), v[2].to_numpy()
+
+
+def fig_ablation(t):
+    """Feature-group ablation: method minus gate (LOPO and forward, 95% CI) per feature set, one panel per place."""
+    places = ["logit", "gbm", "exact_ystar", "exact_routed"]
+    order = ["F0", "F0+special", "F0+meta", "F0+inter", "F0+question", "F3", "F3-special", "F3-meta", "F3-inter",
+             "F3-question"]
+    fig, axes = plt.subplots(1, 4, figsize=(7.0, 3.8), sharey=True, sharex=True)
+    for ax, place in zip(axes, places):
+        g = t[t["place"] == place].set_index("feature set").reindex(order).reset_index()
+        y = np.arange(len(g))
+        for col, dy, color, lab in (("LOPO vs gate", -.17, "#4c72b0", "LOPO"), ("FWD vs gate", .17, "#dd8452", "forward")):
+            m, lo, hi = _ci_cols(g, col)
+            ax.errorbar(m, y + dy, xerr=[m - lo, hi - m], fmt="o", ms=3, color=color, capsize=1.5, lw=.8, label=lab)
+        ax.axvline(0, color="black", lw=.8); ax.axhline(4.5, color="grey", lw=.6, ls=":")
+        ax.set_title(place.replace("_", " "), fontsize=8.5); ax.tick_params(axis="x", labelsize=7)
+    axes[0].set_yticks(np.arange(len(order))); axes[0].set_yticklabels(order, fontsize=7.5); axes[0].invert_yaxis()
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", ncol=2, fontsize=7.5, frameon=False)
+    fig.supxlabel("method minus uncertainty gate, mean Brier (95% CI; negative = better)", fontsize=8)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(FIG / "ablation_groups.png", dpi=200)
+    plt.close(fig)

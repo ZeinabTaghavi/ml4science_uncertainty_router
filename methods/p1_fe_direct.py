@@ -18,7 +18,7 @@ from methods._p1_fe_parts import ALPHA_GRID, C_GRID, inner_folds
 from methods._p1_features import P1Features
 from router_harness import SEED, RouterMethod, target_delta, target_help
 
-GBM_GRID = tuple((d, it) for d in (2, 3) for it in (50, 150, 300))
+GBM_GRID = tuple((d, it) for d in (1, 2, 3) for it in (10, 25, 50, 100, 200, 400))
 
 
 def _gbm(depth, iters):
