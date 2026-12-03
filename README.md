@@ -148,4 +148,4 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step24_recency.py` | `outputs/p1/step24/{recency,half_life_per_fold}.csv` | ~8 min (8 processes) |
 | `python experiments/p1_step25_half.py` | `outputs/p1/step25/{half_bin,sentinel_gate}.csv` | ~1 min |
 | `python experiments/p1_step26_pooled.py` | `outputs/p1/step26/{pooled,chosen_per_fold}.csv` | ~40 s |
-| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~39 min (measured end to end, 2026-12-03) |
+| `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~48 min (measured end to end, 2026-12-03, after round 3) |
