@@ -91,3 +91,29 @@ def test_fold_spread_matches_pooled_mean(data):
     res = H.cross_validate(lambda: UncertaintyGate(), tr, n_boot=50)
     fs = fold_spread(res, tr)
     assert fs["n_folds"] == 5 and abs(fs["vs_gate_mean"]) < 1e-12 and fs["vs_gate_sd"] < 1e-12
+
+
+@pytest.mark.parametrize("make", [lambda: __import__("methods.p1_fe_direct", fromlist=["x"]).FEDirect("logit", "F3"),
+                                  lambda: __import__("methods.p1_fe_direct", fromlist=["x"]).FEDirect("ridge", "F2"),
+                                  lambda: __import__("methods.p1_fe_exact", fromlist=["x"]).P1ExactFE("F1", "F2")])
+def test_fe_methods_score_ignores_banned_columns_and_other_rows(data, make):
+    """score() depends only on the row itself and never on outcomes, market columns or is_augmented."""
+    tr, va, _ = data
+    A, B = _split(tr)
+    m = make().fit(H._fit_view(A, False))
+    view = B.copy()
+    rng = np.random.default_rng(2)
+    for c in ["y", "p_routed", "delta", "is_augmented"] + H.MARKET_FEATURES:
+        view[c] = rng.permutation(view[c].to_numpy())
+    s1 = m.score(H.strip_outcomes(B))
+    s2 = m.score(view)
+    np.testing.assert_allclose(s1, s2)
+    np.testing.assert_allclose(s1[:3], m.score(H.strip_outcomes(B.iloc[:3])))
+
+
+def test_inner_cv_choice_is_inside_fit(data):
+    """The regularisation strength is chosen from the grid by inner grouped CV on the fitting frame."""
+    from methods._p1_fe_parts import C_GRID
+    from methods.p1_fe_direct import FEDirect
+    m = FEDirect("logit", "F1").fit(data[0])
+    assert m.chosen_["C"] in C_GRID and m.chosen_["n_iter"] < 5000
