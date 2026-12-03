@@ -19,6 +19,12 @@ SETS = ("F0", "F1", "F2", "F3")
 
 
 def candidates() -> dict:
+    """Return the feature-set sweep.
+
+    Returns:
+        Dict name -> zero-argument factory: FEDirect (logit, ridge, gbm) and P1ExactFE for each feature set in
+        ``SETS``, plus two F4 text variants marked secondary.
+    """
     c = {}
     for fs in SETS:
         for learner in ("logit", "ridge", "gbm"):

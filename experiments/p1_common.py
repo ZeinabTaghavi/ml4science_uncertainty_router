@@ -33,11 +33,22 @@ SCHEMES = ("cv", "lopo", "fwd")
 
 def visible(frame: pd.DataFrame, use_market: bool = False) -> pd.DataFrame:
     """Exactly the frame the harness hands to ``fit()``: no ``is_augmented`` and, unless ``use_market``,
-    no market columns (``H.EXCLUDED_FEATURES``, ``H.MARKET_FEATURES``). Use ``H.strip_outcomes`` for score frames."""
+    no market columns (``H.EXCLUDED_FEATURES``, ``H.MARKET_FEATURES``). Use ``H.strip_outcomes`` for score frames.
+
+    The harness has no public function for its fit view, so this wraps ``H._fit_view`` (the very function its
+    cross-validation uses) in one place; drivers and tests call ``visible`` instead of the private name."""
     return H._fit_view(frame, use_market)
 
 
 def load_train(encoding: str = "primary") -> pd.DataFrame:
+    """Load the training split, optionally in the paper-encoding view.
+
+    Args:
+        encoding: "primary" returns the training frame unchanged; "paper" returns ``H.paper_encoding_view(train)``.
+
+    Returns:
+        The training DataFrame.
+    """
     train, _, _ = H.load_data(ROOT / "data")
     return H.paper_encoding_view(train) if encoding == "paper" else train
 
@@ -139,6 +150,15 @@ def evaluate_many(candidates: dict, *, step: str, notes: str = "", processes: in
 
 
 def fmt(ci, d: int = 4) -> str:
+    """Format a (estimate, lower, upper) triple as a signed string "+e [+lo, +hi]".
+
+    Args:
+        ci: sequence of three numbers (estimate, lower bound, upper bound).
+        d: number of decimals.
+
+    Returns:
+        The formatted string.
+    """
     return f"{ci[0]:+.{d}f} [{ci[1]:+.{d}f}, {ci[2]:+.{d}f}]"
 
 

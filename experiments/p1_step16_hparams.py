@@ -4,7 +4,7 @@ python experiments/p1_step16_hparams.py
   -> outputs/p1/step16/hyperparameters.csv   every hyperparameter: range, search procedure, criterion, chosen value
   -> outputs/p1/step16/chosen_per_fold.csv   value chosen inside fit() on each LOPO training fold and on all train
   -> outputs/p1/step16/convergence.csv       iterations used vs the cap and ConvergenceWarnings, per method and fold
-About 1 min.
+About 15 min (one process, 126 fits; the GBM grid dominates).
 """
 from __future__ import annotations
 
@@ -99,6 +99,7 @@ def fit_and_record(name, factory, train):
 
 
 def main():
+    """Write the hyperparameter table, the values chosen per fold and convergence counts to outputs/p1/step16."""
     train = load_train()
     (OUT / STEP).mkdir(parents=True, exist_ok=True)
     pd.DataFrame(SPEC, columns=["method", "hyperparameter", "search range", "procedure", "criterion", "chosen"]).to_csv(

@@ -26,6 +26,15 @@ EDGES = [0, .05, .15, .3, .45, .55, .7, .85, .95, 1.0001]
 
 
 def validation_extras(validation):
+    """Compute validation Brier, log loss, accuracy, rescues, harms and cost for the saved policies and the gate.
+
+    Args:
+        validation: validation frame with outcomes.
+
+    Returns:
+        Dict mapping "val_<policy>_<metric>" to its value, plus extra cost, gain per extra dollar and the cost of
+        the direct baseline.
+    """
     out = {}
     direct = H.evaluate_route(validation, np.zeros(len(validation)))
     pol = {"method": pd.read_csv(ROOT / "results/p1_final/validation_scores_primary.csv"),

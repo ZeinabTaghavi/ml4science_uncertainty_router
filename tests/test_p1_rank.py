@@ -7,6 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import visible  # noqa: E402
 from methods.p1_rank import P1PairwiseRank, block_pairs, pair_data  # noqa: E402
 
 
@@ -36,7 +37,7 @@ def test_score_uses_only_visible_columns_and_is_rowwise():
     """Fit on the harness fit view, score the outcome-free view; a row's score does not depend on other rows."""
     train = _train()
     fit_frame = train[train["date_partition"] != sorted(train["date_partition"].unique())[-1]]
-    m = P1PairwiseRank("F0", C_grid=(0.1, 1.0)).fit(H._fit_view(fit_frame, False))
+    m = P1PairwiseRank("F0", C_grid=(0.1, 1.0)).fit(visible(fit_frame))
     test = H.strip_outcomes(train)
     s = m.score(test)
     assert not set(H.MARKET_FEATURES) & set(test.columns) and "y" not in test.columns

@@ -14,7 +14,9 @@ from router_harness import RouterMethod
 
 
 class P1ExactFE(RouterMethod):
-    """Args:
+    """P1-exact expected Brier gain with y* and the routed-forecast model built on engineered feature sets.
+
+    Args:
         ystar_features: feature set of the y* model.
         routed_features: feature set of the p_routed | x, Y model.
         y_inter: feature columns interacted with Y in the p_routed model (shape of the covariance term).
@@ -26,6 +28,14 @@ class P1ExactFE(RouterMethod):
         self.ystar_features, self.routed_features, self.y_inter = ystar_features, routed_features, tuple(y_inter)
 
     def fit(self, frame):
+        """Fit the y* model and the routed-given-Y model on their feature sets.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes ys_, rg_, n_features_).
+        """
         self.ys_ = FEYStar(self.ystar_features).fit(frame)
         self.rg_ = FERoutedGivenY(self.routed_features, self.y_inter).fit(frame)
         self.n_features_ = self.ys_.fe_.n_features_ + self.rg_.fe_.n_features_
@@ -42,7 +52,23 @@ class P1ExactFE(RouterMethod):
                 "gain": e_bd - e_br}
 
     def expected_gain(self, frame) -> np.ndarray:
+        """Exact expected Brier gain of routing each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of expected gains.
+        """
         return self.components(frame)["gain"]
 
     def score(self, frame):
+        """Routing score: the exact expected gain (higher = route first).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of scores.
+        """
         return self.expected_gain(frame)

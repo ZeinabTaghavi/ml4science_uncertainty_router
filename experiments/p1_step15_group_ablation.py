@@ -35,6 +35,11 @@ def feature_sets() -> dict:
 
 
 def candidates() -> dict:
+    """Return the feature-group ablation methods.
+
+    Returns:
+        Dict "abl_<place>_<set name>" -> zero-argument factory, one per (place in ``PLACES``, feature set).
+    """
     return {f"abl_{place}_{name}": (lambda make=make, gs=gs: make(gs))
             for place, make in PLACES.items() for name, gs in feature_sets().items()}
 

@@ -7,6 +7,7 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import visible  # noqa: E402
 from methods.p1_nested_select import P1NestedSelect  # noqa: E402
 from methods.p1_shifted_gate import P1ShiftedGate, tent  # noqa: E402
 from methods.uncertainty_gate import UncertaintyGate  # noqa: E402
@@ -26,8 +27,8 @@ def test_tent_at_gate_values_orders_like_the_gate():
 def test_shifted_gate_fit_is_fold_local_and_deterministic():
     train = _train()
     fold = train[train["date_partition"] != sorted(train["date_partition"].unique())[0]]
-    a = P1ShiftedGate(bags=5).fit(H._fit_view(fold, False))
-    b = P1ShiftedGate(bags=5).fit(H._fit_view(fold, False))
+    a = P1ShiftedGate(bags=5).fit(visible(fold))
+    b = P1ShiftedGate(bags=5).fit(visible(fold))
     assert a.pairs_ == b.pairs_ and len(a.pairs_) == 5
     test = H.strip_outcomes(train)
     np.testing.assert_allclose(a.score(test.iloc[:40]), a.score(test)[:40])
@@ -35,6 +36,6 @@ def test_shifted_gate_fit_is_fold_local_and_deterministic():
 
 def test_nested_select_picks_lowest_inner_brier():
     train = _train()
-    m = P1NestedSelect({"gate": UncertaintyGate, "shifted": P1ShiftedGate}).fit(H._fit_view(train, False))
+    m = P1NestedSelect({"gate": UncertaintyGate, "shifted": P1ShiftedGate}).fit(visible(train))
     assert m.chosen_ == min(m.inner_brier_, key=m.inner_brier_.get)
     assert repr(m.candidates["gate"]) == "gate"

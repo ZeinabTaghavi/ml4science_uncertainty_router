@@ -23,6 +23,12 @@ SHAPES = {"const": (), "u": ("u",), "logitp": ("logit_p",), "u_logitp": ("u", "l
 
 
 def candidates() -> dict:
+    """Return the covariance-shape study.
+
+    Returns:
+        Dict name -> zero-argument factory: the gate and pre-registered anchors plus a P1ExactFE for each
+        ``y_inter`` shape in ``SHAPES``.
+    """
     anchors = {k: v for k, v in main_candidates().items()
                if k in ("uncertainty_gate_policy", "p1_tuned_blend_exact_lopo")}
     return {**anchors, **{f"fe_exact_F0_kappa_{k}": (lambda s=s: P1ExactFE("F0", "F0", y_inter=s))

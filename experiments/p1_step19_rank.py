@@ -18,6 +18,12 @@ STEP = "step19"
 
 
 def candidates() -> dict:
+    """Return the pairwise-ranking study.
+
+    Returns:
+        Dict name -> zero-argument factory: the gate, pre-registered method and fe_logit_F0 as anchors, plus
+        P1PairwiseRank on feature sets F0, F1 and F2.
+    """
     keep = ("uncertainty_gate_policy", "p1_tuned_blend_exact_lopo", "fe_logit_F0")
     anchors = {k: v for k, v in main_candidates().items() if k in keep}
     return {**anchors, **{f"rank_{fs}": (lambda f=fs: P1PairwiseRank(f)) for fs in ("F0", "F1", "F2")}}

@@ -254,4 +254,12 @@ class P1Features:
         return raw
 
     def fit_transform(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Fit the training statistics on ``frame`` and return its features.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            DataFrame with columns ``feature_names_``.
+        """
         return self.fit(frame).transform(frame)

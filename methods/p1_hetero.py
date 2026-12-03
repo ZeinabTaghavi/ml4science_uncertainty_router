@@ -4,6 +4,15 @@ from methods._p1_parts import P1Modular
 
 
 class P1HeteroVar(P1Modular):
+    """Plug-in P1 with a heteroscedastic variance of the routed forecast.
+
+    Args:
+        ystar_kind: y* model kind (see ``YStar``).
+        ystar_C: inverse L2 strength of the y* model.
+        var_alpha: ridge penalty of the variance model.
+        beta: weight of the centred direct uncertainty added to the score.
+    """
+
     name = "p1_hetero_var"
 
     def __init__(self, ystar_kind="platt", ystar_C=1.0, var_alpha=10.0, beta=0.0):

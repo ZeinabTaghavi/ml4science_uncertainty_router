@@ -37,6 +37,16 @@ SCHEMES = {"lopo": H.cross_validate_lopo, "fwd": H.cross_validate_forward, "cv":
 
 
 def oof_scores(fn, factory, train):
+    """Run a harness cross-validation function and return the out-of-fold scores with the rows they belong to.
+
+    Args:
+        fn: harness cross-validation function (for example ``H.cross_validate_lopo``).
+        factory: zero-argument callable that builds the method.
+        train: training frame.
+
+    Returns:
+        (rows, scores): positional indices of the scored rows and their out-of-fold scores.
+    """
     r = fn(factory, train, n_boot=10)
     rows = r.get("rows", np.arange(len(train)))
     return rows, r["oof_scores"]          # forward: already restricted to the scored rows

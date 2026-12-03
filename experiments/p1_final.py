@@ -24,10 +24,20 @@ FINAL_KW = dict(base="exact", inner="lopo")          # all other parameters at t
 
 
 def final_factory():
+    """Build the final pre-registered method (P1TunedBlend with ``FINAL_KW``).
+
+    Returns:
+        A new unfitted P1TunedBlend.
+    """
     return P1TunedBlend(**FINAL_KW)
 
 
 def market_twin_factory():
+    """Build the secondary market twin of the final method (P1TunedBlend with ``FINAL_KW`` and use_market=True).
+
+    Returns:
+        A new unfitted P1TunedBlend.
+    """
     return P1TunedBlend(**FINAL_KW, use_market=True)
 
 
@@ -113,6 +123,15 @@ def postprocess(train, validation, out, path):
 
 
 def write_submission(check=False):
+    """Fit the final method on the training data only and write the test submission file.
+
+    The file has the expected Delta (``predicted_brier_improvement``), the ranked ``routing_score`` and the
+    route flag at the primary budget for every row of the submission template.
+
+    Args:
+        check: if True, write to outputs/p1/final_check and compare with results/submission_p1.csv without
+            overwriting it; if False, write results/submission_p1.csv and the chosen blend weight.
+    """
     train, _, test = H.load_data(ROOT / "data")
     template = pd.read_csv(ROOT / "data" / "submission_template.csv")
     with warnings.catch_warnings():

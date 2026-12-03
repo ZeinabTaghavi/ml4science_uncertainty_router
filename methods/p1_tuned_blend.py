@@ -20,6 +20,25 @@ def _row_brier(f, route):
 
 
 class P1TunedBlend(RouterMethod):
+    """Pre-registered P1 method: expected gain blended with the uncertainty gate, weight w chosen inside fit().
+
+    score = (1 - w) * z(gain) + w * z(direct_uncertainty), with z() using training statistics. The gain is the
+    P1-exact or the plug-in expected gain. w is chosen from ``grid`` by an inner LOPO or forward-chaining loop on
+    the training frame only.
+
+    Args:
+        base: "plugin" (P1Modular gain) or "exact" (P1Exact gain); anything else raises ValueError.
+        grid: candidate blend weights w (0 = pure P1, 1 = the uncertainty gate).
+        inner: inner scheme: "forward" (fit on earlier date partitions, score the next one, later half only) or
+            "lopo" (leave one date partition out).
+        fraction: share of rows routed per model x date_partition when scoring the inner folds.
+        min_fit_partitions: forward scheme only; minimum training partitions before the first validated one.
+        fixed_w: if not None, use this w and skip the inner search.
+        ystar_kind: kind of the y* model (see ``YStar``; C is fixed at 1.0).
+        rest_weight: weight of the non-resolution part of the exact gain (used when base is "exact").
+        use_market: let the y* and routed models use the market probability (secondary analysis).
+    """
+
     name = "p1_tuned_blend"
 
     def __init__(self, base="plugin", grid=tuple(np.round(np.linspace(0, 1, 11), 2)), inner="forward",
@@ -58,6 +77,16 @@ class P1TunedBlend(RouterMethod):
         return [(np.where(parts < p)[0], np.where(parts == p)[0]) for p in ps[start:]]
 
     def fit(self, frame):
+        """Choose the blend weight w by the inner loop (unless ``fixed_w``), then fit the base on all rows.
+
+        Ties in inner Brier (within 1e-9) go to the largest w, the one closest to the gate.
+
+        Args:
+            frame: training frame with date_partition.
+
+        Returns:
+            self, fitted (attributes w_, inner_curve_, base_, stats_).
+        """
         if self.fixed_w is not None:
             self.w_ = float(self.fixed_w)
             self.inner_curve_ = {}
@@ -83,5 +112,13 @@ class P1TunedBlend(RouterMethod):
         return self
 
     def score(self, frame):
+        """Routing score: blend of standardised gain and standardised direct uncertainty (higher = route first).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of scores.
+        """
         g, u = self._parts(self.base_, frame)
         return self._combine(g, u, self.stats_, self.w_)

@@ -23,6 +23,11 @@ VARIANTS = {"shifted_gate_c_r": {}, "shifted_gate_c_only": {"ratios": (1.0,)},
 
 
 def candidates() -> dict:
+    """Return the shifted-gate study.
+
+    Returns:
+        Dict name -> zero-argument factory: anchors plus a P1ShiftedGate for each variant in ``VARIANTS``.
+    """
     keep = ("uncertainty_gate_policy", "p1_tuned_blend_exact_lopo", "fe_logit_F0")
     anchors = {k: v for k, v in main_candidates().items() if k in keep}
     return {**anchors, **{k: (lambda kw=kw: P1ShiftedGate(**kw)) for k, kw in VARIANTS.items()}}

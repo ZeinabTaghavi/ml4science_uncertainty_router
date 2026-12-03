@@ -36,6 +36,14 @@ def in_sample(factory, train) -> dict:
 
 
 def fit_gap(train) -> pd.DataFrame:
+    """Compare the in-sample Brier of every main-table method with its saved out-of-fold Brier.
+
+    Args:
+        train: training frame.
+
+    Returns:
+        DataFrame with one row per method: in-sample and CV Brier, differences against the gate, and the gap.
+    """
     rows = []
     for name, factory in candidates().items():
         o = json.loads((OUT / "step14" / f"{name}.json").read_text())

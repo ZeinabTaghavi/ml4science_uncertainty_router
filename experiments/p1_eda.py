@@ -225,6 +225,7 @@ def categorical(tr, va, te) -> pd.DataFrame:
 
 
 def main():
+    """Build every EDA table, write one CSV per table and the EDA figures, and print two key tables."""
     OUT.mkdir(parents=True, exist_ok=True)
     tr, va, te = H.load_data(ROOT / "data")
     va_x, te_x = H.strip_outcomes(va), H.strip_outcomes(te)   # covariates only (no outcomes, market, is_augmented)

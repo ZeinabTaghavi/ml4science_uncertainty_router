@@ -43,9 +43,23 @@ class DataCardDesign(DirectDesign):
 
 
 class DataCardLogit(DirectLogitHelp):
+    """Direct logistic baseline of 1[Delta > 0] on DataCardDesign (no encoding-disagreement column).
+
+    Args:
+        C, extra: as in ``DirectLogitHelp`` (inherited constructor).
+    """
+
     name = "p1_dt_logit_datacard"
 
     def fit(self, frame):
+        """Fit the logistic regression of 1[Delta > 0] on the data-card design.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes d_, m_).
+        """
         from sklearn.linear_model import LogisticRegression
         self.d_ = DataCardDesign(extra=self.extra).fit(frame)
         self.m_ = LogisticRegression(C=self.C, max_iter=5000).fit(self.d_.transform(frame), H.target_help(frame))
@@ -53,9 +67,23 @@ class DataCardLogit(DirectLogitHelp):
 
 
 class DataCardGBM(DirectGBM):
+    """Direct gradient-boosting baseline on DataCardDesign (no encoding-disagreement column).
+
+    Args:
+        target, max_depth, learning_rate, max_iter, l2, min_leaf, extra: as in ``DirectGBM`` (inherited).
+    """
+
     name = "p1_dt_gbm_datacard"
 
     def fit(self, frame):
+        """Fit the boosting model on the data-card design (regressor of Delta, or classifier of 1[Delta > 0]).
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes d_, m_).
+        """
         from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
         self.d_ = DataCardDesign(extra=self.extra).fit(frame)
         kw = dict(max_depth=self.max_depth, learning_rate=self.learning_rate, max_iter=self.max_iter,

@@ -29,6 +29,12 @@ GROUPS = {"baseline": ["random_score", "uncertainty_gate_policy"],
 
 
 def candidates() -> dict:
+    """Return the methods of the main table.
+
+    Returns:
+        Dict name -> zero-argument factory: random score, uncertainty gate, data-card baselines, two FEDirect
+        learners, plug-in variants, P1-exact and the final tuned blend.
+    """
     return {"random_score": RandomScore, "uncertainty_gate_policy": UncertaintyGate,
             **DATACARD, "fe_logit_F0": lambda: FEDirect("logit", "F0"), "fe_gbm_F1": lambda: FEDirect("gbm", "F1"),
             "p1_plugin_expected_gain": PluginExpectedGain, "p1_plugin_gate_blend_b015": PluginGateBlend,

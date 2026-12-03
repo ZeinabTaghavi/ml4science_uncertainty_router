@@ -22,11 +22,27 @@ SOURCES = ["infer", "manifold", "metaculus", "polymarket"]
 
 
 def logit(p):
+    """Logit of probabilities clipped to [EPS, 1 - EPS].
+
+    Args:
+        p: probabilities (array-like).
+
+    Returns:
+        ndarray of log-odds.
+    """
     p = np.clip(np.asarray(p, float), EPS, 1 - EPS)
     return np.log(p / (1 - p))
 
 
 def model_dummies(f):
+    """One-hot columns of the model name, in the order of ``MODELS``.
+
+    Args:
+        f: frame with a "model" column.
+
+    Returns:
+        ndarray of shape (n_rows, len(MODELS)).
+    """
     return np.stack([(f["model"].astype(str) == m).to_numpy(float) for m in MODELS], 1)
 
 
@@ -52,12 +68,28 @@ class Standardizer:
     """z-scoring with training statistics (clipped to +-5)."""
 
     def fit(self, X):
+        """Store the column means and standard deviations (zero deviations replaced by 1).
+
+        Args:
+            X: training matrix.
+
+        Returns:
+            self, fitted (attributes mu_, sd_).
+        """
         X = np.asarray(X, float)
         self.mu_, self.sd_ = X.mean(0), X.std(0)
         self.sd_[self.sd_ < 1e-12] = 1.0
         return self
 
     def transform(self, X):
+        """Standardise with the training statistics and clip to +-5.
+
+        Args:
+            X: matrix with the same columns as at fit time.
+
+        Returns:
+            ndarray of z-scores.
+        """
         return np.clip((np.asarray(X, float) - self.mu_) / self.sd_, -5, 5)
 
 
@@ -108,6 +140,14 @@ class YStar:
         return self.std_.transform(X)
 
     def fit(self, frame):
+        """Fit the y* model on the training outcomes.
+
+        Args:
+            frame: training frame with "y".
+
+        Returns:
+            self, fitted (attribute clf_ for the logistic kinds; pool_ and per_ for isotonic; nothing for raw).
+        """
         y = frame["y"].astype(int).to_numpy()
         if self.kind == "raw":                  # ablation: no re-calibration, y* = p_direct
             return self
@@ -125,6 +165,14 @@ class YStar:
         return self
 
     def predict(self, frame):
+        """Predict y* = P(Y = 1 | x) for each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of probabilities.
+        """
         if self.kind == "raw":
             return np.clip(frame["p_direct"].to_numpy(float), EPS, 1 - EPS)
         if self.kind == "isotonic":
@@ -171,6 +219,14 @@ class RoutedMean:
         return np.hstack(parts)
 
     def fit(self, frame):
+        """Fit the ridge regression of p_routed (or of its logit for kind "logit").
+
+        Args:
+            frame: training frame with "p_routed".
+
+        Returns:
+            self, fitted (attribute reg_, plus spl_ and ex_std_ when the design uses them).
+        """
         X = self._X(frame, fit=True)
         t = frame["p_routed"].to_numpy(float)
         if self.kind == "logit":
@@ -179,6 +235,14 @@ class RoutedMean:
         return self
 
     def predict(self, frame):
+        """Predict E[p_routed | x], clipped to [0, 1].
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of predicted routed probabilities.
+        """
         out = self.reg_.predict(self._X(frame))
         if self.kind == "logit":
             out = 1 / (1 + np.exp(-out))
@@ -206,6 +270,15 @@ class RoutedVar:
         return np.hstack([self.spl_.transform(p), D, D * p])
 
     def fit(self, frame, resid):
+        """Fit the variance model on the residuals of the routed-mean model.
+
+        Args:
+            frame: training frame.
+            resid: residuals p_routed minus the predicted mean, one per row.
+
+        Returns:
+            self, fitted (attribute s2_ for per_model; spl_ and reg_ for hetero; nothing for none).
+        """
         r2 = np.asarray(resid, float) ** 2
         if self.kind == "per_model":
             self.s2_ = {m: float(r2[(frame["model"] == m).to_numpy()].mean()) if (frame["model"] == m).any()
@@ -215,6 +288,14 @@ class RoutedVar:
         return self
 
     def predict(self, frame):
+        """Predict Var[p_routed | x] for each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of variances (zeros for kind "none").
+        """
         if self.kind == "none":
             return np.zeros(len(frame))
         if self.kind == "per_model":
@@ -238,6 +319,14 @@ class P1Modular(RouterMethod):
         self.beta = beta
 
     def fit(self, frame):
+        """Fit the y* model, the routed-mean model and the variance model.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes ys_, rm_, rv_, u_mean_).
+        """
         self.ys_ = YStar(**self.ystar).fit(frame)
         self.rm_ = RoutedMean(**self.routed).fit(frame)
         resid = frame["p_routed"].to_numpy(float) - self.rm_.predict(frame)
@@ -246,6 +335,15 @@ class P1Modular(RouterMethod):
         return self
 
     def components(self, frame):
+        """Return the pieces of the plug-in gain for each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            Dict of arrays: ystar, p_routed_hat, sigma2 and
+            gain = (p_direct - y*)^2 - (p_routed_hat - y*)^2 - sigma2.
+        """
         ys = self.ys_.predict(frame)
         pr = self.rm_.predict(frame)
         s2 = self.rv_.predict(frame)
@@ -253,9 +351,25 @@ class P1Modular(RouterMethod):
         return {"ystar": ys, "p_routed_hat": pr, "sigma2": s2, "gain": (pd_ - ys) ** 2 - (pr - ys) ** 2 - s2}
 
     def expected_gain(self, frame):
+        """Plug-in expected Brier gain of routing each row (without the uncertainty blend).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of expected gains.
+        """
         return self.components(frame)["gain"]
 
     def score(self, frame):
+        """Routing score: plug-in gain plus beta times the centred direct uncertainty (higher = route first).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of scores.
+        """
         g = self.expected_gain(frame)
         if self.beta:
             g = g + self.beta * (frame["direct_uncertainty"].to_numpy(float) - self.u_mean_)
@@ -295,6 +409,15 @@ class RoutedGivenY:
         return np.hstack(parts)
 
     def fit(self, frame):
+        """Fit the model of p_routed given x and Y, and the residual variances.
+
+        Args:
+            frame: training frame with "y" and "p_routed".
+
+        Returns:
+            self, fitted (attributes v_ and vm_; base_ and reg_ for the shift kinds, m1_ and m0_ for separate;
+            vh_ for var "hetero").
+        """
         y = frame["y"].to_numpy(float)
         t = frame["p_routed"].to_numpy(float)
         if self.kind == "separate":
@@ -319,6 +442,14 @@ class RoutedGivenY:
         return self
 
     def moments(self, frame):
+        """Return the conditional means and variances of p_routed given Y = 1 and Y = 0.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            (m1, m0, v1, v0): four ndarrays, one value per row.
+        """
         n = len(frame)
         if self.kind == "separate":
             m1, m0 = self.m1_.predict(frame), self.m0_.predict(frame)
@@ -357,12 +488,29 @@ class P1Exact(RouterMethod):
         self.rest_weight = rest_weight
 
     def fit(self, frame):
+        """Fit the y* model and the routed-forecast-given-Y model.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes ys_, rg_, u_mean_).
+        """
         self.ys_ = YStar(**self.ystar).fit(frame)
         self.rg_ = RoutedGivenY(**self.routed).fit(frame)
         self.u_mean_ = float(frame["direct_uncertainty"].mean())
         return self
 
     def components(self, frame):
+        """Return the pieces of the exact expected gain for each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            Dict of arrays: ystar, m1, m0, v1, v0, e_brier_direct, e_brier_routed, gain and the resolution term
+            (2 kappa - kappa^2) y*(1-y*) with kappa = m1 - m0.
+        """
         ys = self.ys_.predict(frame)
         p = frame["p_direct"].to_numpy(float)
         m1, m0, v1, v0 = self.rg_.moments(frame)
@@ -380,6 +528,14 @@ class P1Exact(RouterMethod):
         return c["resolution"] + self.rest_weight * (c["gain"] - c["resolution"])
 
     def score(self, frame):
+        """Routing score: the expected gain plus beta times the centred direct uncertainty (higher = route first).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of scores.
+        """
         g = self.expected_gain(frame)
         if self.beta:
             g = g + self.beta * (frame["direct_uncertainty"].to_numpy(float) - self.u_mean_)

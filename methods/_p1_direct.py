@@ -22,10 +22,26 @@ class DirectDesign:
         return np.hstack(parts)
 
     def fit(self, f):
+        """Fit the p_direct spline and the standardiser on the training frame.
+
+        Args:
+            f: training frame.
+
+        Returns:
+            self, fitted (attributes spl_, std_).
+        """
         self.std_ = Standardizer().fit(self._raw(f, fit=True))
         return self
 
     def transform(self, f):
+        """Return the standardised design matrix.
+
+        Args:
+            f: frame to transform.
+
+        Returns:
+            ndarray of standardised features.
+        """
         return self.std_.transform(self._raw(f))
 
     def raw(self, f):

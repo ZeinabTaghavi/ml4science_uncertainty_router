@@ -37,7 +37,9 @@ def select_gbm(X, y, folds, grid=GBM_GRID):
 
 
 class FEDirect(RouterMethod):
-    """Args:
+    """Direct-target router: a logit, ridge or gbm learner of the routing target on an engineered feature set.
+
+    Args:
         learner: ``"logit"``, ``"ridge"`` or ``"gbm"``.
         features: feature-set key (``"F0"`` ... ``"F4"``) or group tuple for ``P1Features``.
     """
@@ -48,6 +50,14 @@ class FEDirect(RouterMethod):
         self.learner, self.features = learner, features
 
     def fit(self, frame):
+        """Fit the feature set and the chosen learner, with hyperparameters picked by inner grouped CV.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes fe_, m_, chosen_, n_features_; inner_loss_ for gbm).
+        """
         self.fe_ = P1Features(self.features, standardize=self.learner != "gbm").fit(frame)
         X, folds = self.fe_.transform(frame).to_numpy(), inner_folds(frame)
         if self.learner == "logit":
@@ -65,5 +75,13 @@ class FEDirect(RouterMethod):
         return self
 
     def score(self, frame):
+        """Routing score: predicted Delta for ridge, predicted P(Delta > 0) otherwise (higher = route first).
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of scores.
+        """
         X = self.fe_.transform(frame).to_numpy()
         return self.m_.predict(X) if self.learner == "ridge" else self.m_.predict_proba(X)[:, 1]

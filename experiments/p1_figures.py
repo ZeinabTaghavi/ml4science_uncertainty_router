@@ -61,6 +61,10 @@ def fig_delta_by_p(train):
 
 
 def fig_blend_curve():
+    """Plot the fixed-w blend curve (method minus gate Brier, LOPO and forward, 95% CI) to a PNG.
+
+    Reads step05/fixed_w_curve.csv; the curve is for transparency only, w is chosen inside fit().
+    """
     c = pd.read_csv(OUT / "step05" / "fixed_w_curve.csv")
     c["base"] = c["method"].str.extract(r"blend_(\w+?)_w")[0]
     c["w"] = c["method"].str.extract(r"_w([\d.]+)")[0].astype(float)

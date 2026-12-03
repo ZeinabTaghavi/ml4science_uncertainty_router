@@ -93,18 +93,21 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 | `methods/_p1_parts.py` | P1 components: y* models, routed-forecast models, plug-in and exact expected gain |
 | `methods/_p1_fe_parts.py` | P1 components on a feature set, regularisation by inner grouped CV inside `fit()` |
 | `methods/p1_tuned_blend.py` | `P1TunedBlend`: P1 blended with the gate, weight chosen by nested CV inside `fit()` (pre-registered method: `base="exact", inner="lopo"`) |
-| `methods/p1_exact.py`, `p1_ystar.py`, `p1_hetero.py` | P1-exact and its component variants (Steps 2-4) |
+| `methods/p1_exact.py`, `p1_ystar.py`, `p1_hetero.py` | Round 0, kept for reproduction: P1-exact and its component variants (Steps 2-4) |
 | `methods/p1_fe_exact.py`, `p1_fe_direct.py` | P1-exact and direct-target learners (logistic, ridge, gradient boosting) on engineered feature sets |
-| `methods/p1_dt_*.py`, `_p1_direct.py`, `p1_text.py` | Earlier direct-target baselines (Step 6) and the secondary text model (Step 9) |
+| `methods/p1_dt_*.py`, `_p1_direct.py`, `p1_text.py` | Round 0, kept for reproduction: direct-target baselines of Steps 6 and 12 (superseded by `p1_fe_direct.py`) and the secondary text model (Step 9) |
+| `methods/p1_rank.py` | Pairwise ranking router within model x date blocks (round 2, R2 Step 2) |
+| `methods/p1_nested_select.py` | Router that chooses among candidate routers by inner LOPO inside `fit()` (R2 Step 3, selection-adjusted estimate) |
+| `methods/p1_shifted_gate.py` | Asymmetric tent of `p_direct` with peak and slope ratio chosen inside `fit()`, optionally bagged (R2 Steps 4-5) |
 | `experiments/p1_common.py` | Evaluation driver: all four CV schemes, fold spread, Holm correction, cost, logging |
 | `experiments/p1_stats.py` | Clustered bootstrap, Spearman, Holm, per-fold spread (no I/O) |
 | `experiments/p1_plots.py` | All new figures (plotting only) |
 | `experiments/p1_eda.py` | Data exploration: inventory, distributions, target, univariate signal, redundancy, covariate shift |
-| `experiments/p1_step01_*.py` ... `p1_step17_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` |
+| `experiments/p1_step01_*.py` ... `p1_step21_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-21: round 2, R2) |
 | `experiments/p1_figures.py`, `p1_report_numbers.py` | Report figures and numbers from the step outputs |
 | `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
 | `experiments/p1_reproduce.py` | Runs everything above in order |
-| `tests/test_p1.py`, `test_p1_parts.py`, `test_p1_features.py` | Leakage, banned-column, fold-safety and helper tests |
+| `tests/test_p1*.py` | Leakage, banned-column, fold-safety, helper, ranking, shifted-gate and docstring-coverage tests |
 | `results/submission_p1.csv` | Test predictions of the pre-registered method (fit on train only) |
 | `results/p1_final/*.csv` | Saved numbers of the single validation look |
 

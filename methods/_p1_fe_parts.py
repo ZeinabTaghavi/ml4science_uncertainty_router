@@ -40,6 +40,14 @@ class FEYStar:
         self.features, self.C_grid = features, tuple(C_grid)
 
     def fit(self, frame: pd.DataFrame) -> "FEYStar":
+        """Fit the feature set and the logistic regression of y, choosing C by inner grouped CV.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes fe_, clf_, C_, n_iter_).
+        """
         self.fe_ = P1Features(self.features).fit(frame)
         X, y = self.fe_.transform(frame).to_numpy(), frame["y"].astype(int).to_numpy()
         self.clf_ = LogisticRegressionCV(Cs=list(self.C_grid), cv=inner_folds(frame), scoring="neg_log_loss",
@@ -49,6 +57,14 @@ class FEYStar:
         return self
 
     def predict(self, frame: pd.DataFrame) -> np.ndarray:
+        """Predict y* = P(Y = 1 | x) for each row.
+
+        Args:
+            frame: frame with the pre-routing columns.
+
+        Returns:
+            ndarray of probabilities.
+        """
         return self.clf_.predict_proba(self.fe_.transform(frame).to_numpy())[:, 1]
 
 
@@ -72,6 +88,14 @@ class FERoutedGivenY:
         return np.hstack([X.to_numpy(), y[:, None], inter])
 
     def fit(self, frame: pd.DataFrame) -> "FERoutedGivenY":
+        """Fit the feature set and the ridge of p_routed on [features, Y, Y x interactions]; alpha by inner CV.
+
+        Args:
+            frame: training frame.
+
+        Returns:
+            self, fitted (attributes fe_, reg_, alpha_, v_ = residual variance per outcome).
+        """
         self.fe_ = P1Features(self.features).fit(frame)
         y, t = frame["y"].to_numpy(float), frame["p_routed"].to_numpy(float)
         self.reg_ = RidgeCV(alphas=list(self.alpha_grid), cv=inner_folds(frame)).fit(self._design(frame, y), t)

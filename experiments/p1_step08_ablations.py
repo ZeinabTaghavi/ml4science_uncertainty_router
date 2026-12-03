@@ -35,6 +35,17 @@ ABLATIONS = {
 
 
 def lomo_folds(train):
+    """Build leave-one-model-out folds crossed with the harness folds.
+
+    For every model m and harness fold k, validation is the rows of model m in fold k and training is the rows of
+    the other models outside fold k.
+
+    Args:
+        train: training frame.
+
+    Returns:
+        List of (train_positions, validation_positions) arrays.
+    """
     base = H.make_folds(train)
     fold = np.empty(len(train), int)
     for k, (_, va) in enumerate(base):

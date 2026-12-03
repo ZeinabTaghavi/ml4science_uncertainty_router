@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import router_harness as H  # noqa: E402
+from experiments.p1_common import visible  # noqa: E402
 from experiments.p1_stats import boot_p, fold_spread, holm, spearman  # noqa: E402
 from methods._p1_features import FEATURE_SETS, FEATURE_SPEC, P1Features  # noqa: E402
 
@@ -100,7 +101,7 @@ def test_fe_methods_score_ignores_banned_columns_and_other_rows(data, make):
     """score() depends only on the row itself and never on outcomes, market columns or is_augmented."""
     tr, va, _ = data
     A, B = _split(tr)
-    m = make().fit(H._fit_view(A, False))
+    m = make().fit(visible(A))
     view = B.copy()
     rng = np.random.default_rng(2)
     for c in ["y", "p_routed", "delta", "is_augmented"] + H.MARKET_FEATURES:
