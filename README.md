@@ -103,16 +103,18 @@ validation was used once, for the pre-registered method (`results/p1_final/`).
 | `methods/p1_pooled.py` | Partial pooling across LLMs: shared slopes plus per-LLM deviations with a relative penalty chosen inside `fit()` (R3 Step 2) |
 | `methods/p1_rank_ensemble.py` | Equal-weight average of the training-score percentiles of four routers, nothing selected (R4 Step 1) |
 | `methods/p1_sentinel_gate.py` | Gate with the unparsed 0.5 sentinel ranked last or first (sensitivity check, R3 Step 3) |
+| `methods/_p1_emb.py` | SECONDARY (text, R7): cached frozen text embeddings looked up by the hash of the text; `EmbBlock` = PCA(k) fitted inside `fit()` |
+| `methods/p1_emb_logit.py`, `p1_emb_exact.py`, `p1_emb_knn.py`, `p1_emb_blend.py` | SECONDARY (text, R7): F0 + embedding PCA in a logistic model; in P1-exact's y* and/or routed model; kNN routing-history feature; blend with the gate. Each has a no-text twin (same class, embedding removed) |
 | `experiments/p1_common.py` | Evaluation driver: all four CV schemes, fold spread, Holm correction, cost, logging |
 | `experiments/p1_stats.py` | Clustered bootstrap, Spearman, Holm, per-fold spread (no I/O) |
 | `experiments/p1_plots.py` | Plotting only: shared figure helpers, EDA and ablation figures |
 | `experiments/p1_plots_results.py` | Plotting only: result figures (budget curves, per-LLM forest plot, Delta vs p_direct, train vs validation, learning curve); imports the helpers of `p1_plots.py` |
 | `experiments/p1_eda.py` | Data exploration: inventory, distributions, target (also by LLM x p_direct bin), univariate signal, redundancy, covariate shift |
-| `experiments/p1_step01_*.py` ... `p1_step29_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4; 28: round 2, R5, grouped CV with routing inside each held-out fold, the check of the cross-fold scaling caveat of the harness's grouped CV; 29: round 2, R6, the same check for every router of the report) |
+| `experiments/p1_step01_*.py` ... `p1_step29_*.py` | One script per experiment step; each writes `outputs/p1/<step>/` and logs to `results/experiments.csv` (Steps 1-12: round 0; 13-17: round 2, R1; 18-23: round 2, R2, with 22 the result figures and 23 the learning curve; 24-26: round 2, R3; 27: round 2, R4; 28: round 2, R5, grouped CV with routing inside each held-out fold, the check of the cross-fold scaling caveat of the harness's grouped CV; 29: round 2, R6, the same check for every router of the report; 30-34: R7, SECONDARY text analysis with frozen embeddings) |
 | `experiments/p1_figures.py`, `p1_report_numbers.py` | Round-0 report figures and the report numbers from the step outputs |
 | `experiments/p1_final.py` | Single validation look (already done; refuses a second look) and the test submission |
 | `experiments/p1_reproduce.py` | Runs everything above in order |
-| `tests/test_p1*.py` | Leakage, banned-column, fold-safety, helper, ranking, shifted-gate, nested-selection, recency, pooling and docstring-coverage tests |
+| `tests/test_p1*.py` | Leakage, banned-column, fold-safety, helper, ranking, shifted-gate, nested-selection, recency, pooling, embedding / kNN leakage (`test_p1_emb.py`) and docstring-coverage tests |
 | `results/submission_p1.csv` | Test predictions of the pre-registered method (fit on train only) |
 | `results/p1_final/*.csv` | Saved numbers of the single validation look |
 
@@ -155,3 +157,15 @@ parameters changed (identical rows are skipped). Runtime: see the table below.
 | `python experiments/p1_step28_within_fold.py` | `outputs/p1/step28/within_fold.csv`, `within_fold_runs.csv` | ~1 min (8 processes) |
 | `python experiments/p1_step29_within_fold_all.py` | `outputs/p1/step29/within_fold_all.csv` (one row per router and study, Holm per study), `within_fold_all_runs.csv` | ~1.5 min (32 processes) |
 | `python experiments/p1_reproduce.py` | all of the above plus Steps 1-12, `results/p1_figures/` and the submission check | ~42 min (measured end to end, 2026-12-03, after round 6) |
+
+Secondary text analysis (R7; needs `torch` and `sentence-transformers`, see `requirements.txt`; the encoders are
+downloaded once from Hugging Face at pinned revisions). It runs only with `python experiments/p1_reproduce.py --emb`
+(after the steps above), `--emb-only` (these steps alone) or step by step:
+
+| Command | Main outputs | Runtime (64-core server) |
+|---|---|---|
+| `CUDA_VISIBLE_DEVICES=0 python experiments/p1_step30_embed.py` | `outputs/p1/emb/*.npy`, `index.csv`, `meta.json` (frozen MiniLM and BGE embeddings of question, response, both; mean / max / CLS pooling) | ~35 s on one GPU |
+| `python experiments/p1_step31_emb_eda.py` | `outputs/p1/step31/{pca_spearman,question_share,adversarial}.csv`, `figures/emb_umap.png` | ~1 min |
+| `python experiments/p1_step32_emb_eval.py` | `outputs/p1/step32/{emb_table,reference_table,fit_gap}.csv`, `routes.pkl` (text routers vs gate and vs their no-text twins; LOPO, forward, within-fold CV) | STEP32_TIME |
+| `python experiments/p1_step33_emb_detail.py` | `outputs/p1/step33/{per_model,learning_curve}.csv`, `figures/emb_per_model_forest.png`, `emb_learning_curve.png` | STEP33_TIME |
+| `python experiments/p1_step34_emb_audit.py` | `outputs/p1/step34/{top_changed,flags_all,rerun}.csv` (leakage audit) | STEP34_TIME |

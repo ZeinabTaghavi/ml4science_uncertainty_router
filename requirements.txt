@@ -11,3 +11,7 @@ nbconvert>=7.0,<8       # tested 7.17.2
 nbformat>=5.7,<6        # tested 5.11.1
 ipykernel>=6.0,<8       # tested 7.4.0
 pytest>=7.0,<10         # dev only: tests/test_harness.py (also runs with plain `python tests/test_harness.py`)
+# SECONDARY text analysis only (R7, experiments/p1_step30-34; python experiments/p1_reproduce.py --emb):
+torch>=2.0,<3                   # tested 2.15.0 (GPU optional; used only to encode)
+sentence-transformers>=3.0,<7   # tested 6.3.0 (frozen encoders MiniLM-L6-v2 and bge-small-en-v1.5)
+umap-learn>=0.5,<1              # tested 0.6.0 (embedding EDA figure only)
